@@ -10,11 +10,12 @@ You need **Node.js 22.13 or newer** (get the LTS from nodejs.org). Local data us
 
 ```
 npm install
-npm run seed      # once: creates demo users, products and orders in a local SQLite file
-npm run dev       # starts the API (port 3001) and the website (port 5173) together
+npm run dev       # starts only the website (port 5173)
 ```
 
 Open http://localhost:5173
+
+The API is not started by default. To enable API-backed features, open a second terminal and run `npm run dev:api` (port 3001). Run `npm run seed` once to create demo data in the local SQLite database.
 
 | Demo login | Password | What it is |
 |---|---|---|
