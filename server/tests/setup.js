@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 // Must run before config.js is imported: isolate uploads and force mock payments.
+process.env.NODE_ENV = 'test'
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'kashere-test-'))
 process.env.PAYSTACK_SECRET_KEY = ''
 // Set TEST_DATABASE_URL to run the whole suite against Postgres instead of SQLite.

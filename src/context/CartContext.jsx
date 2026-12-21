@@ -11,14 +11,15 @@ export function CartProvider({ children }) {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(items)) } catch { /* private mode: cart just won't persist */ } }, [items])
 
   const addToCart = useCallback((product, qty = 1) => {
+    const cap = Math.min(20, product.quantity ?? 20)
     setItems((cur) => {
       const found = cur.find((i) => i.id === product.id)
       const snap = { id: product.id, title: product.title, price: product.price, image: product.images?.[0] || null, category: product.category, sellerId: product.seller?.id, max: product.quantity }
-      if (found) return cur.map((i) => (i.id === product.id ? { ...i, ...snap, quantity: Math.min(20, i.quantity + qty) } : i))
-      return [...cur, { ...snap, quantity: Math.min(20, qty) }]
+      if (found) return cur.map((i) => (i.id === product.id ? { ...i, ...snap, quantity: Math.min(cap, i.quantity + qty) } : i))
+      return [...cur, { ...snap, quantity: Math.min(cap, qty) }]
     })
   }, [])
-  const updateQuantity = useCallback((id, quantity) => setItems((cur) => (quantity <= 0 ? cur.filter((i) => i.id !== id) : cur.map((i) => (i.id === id ? { ...i, quantity: Math.min(20, quantity) } : i)))), [])
+  const updateQuantity = useCallback((id, quantity) => setItems((cur) => (quantity <= 0 ? cur.filter((i) => i.id !== id) : cur.map((i) => (i.id === id ? { ...i, quantity: Math.min(20, i.max ?? 20, quantity) } : i)))), [])
   const removeFromCart = useCallback((id) => setItems((cur) => cur.filter((i) => i.id !== id)), [])
   const clearCart = useCallback(() => setItems([]), [])
 

@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import fs from 'node:fs'
-import { config } from '../config.js'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireAdmin, isVendorActive } from '../lib/auth.js'
 import { releaseOrder, refundOrder } from '../lib/orders.js'
@@ -55,12 +54,14 @@ export default function adminRoutes(db) {
     res.set('Cache-Control', 'private, no-store').sendFile(p)
   }))
   r.post('/verifications/:id/decision', validate(z.object({ approve: z.boolean(), note: z.string().trim().max(200).optional() })), asyncH(async (req, res) => {
-    const u = await db('users').where({ id: req.params.id }).first()
-    if (!u || u.verification_status !== 'pending') throw new AppError(409, 'No pending request for this student.', 'STATE')
     const d = req.valid
-    await db('users').where({ id: u.id }).update({ verification_status: d.approve ? 'approved' : 'rejected', verification_note: d.approve ? null : d.note || 'ID could not be verified.' })
-    await notify(db, u.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on Kashere.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
-    await log(req.user.id, d.approve ? 'verify_approve' : 'verify_reject', u.id, d.note)
+    const n = await db('users').where({ id: req.params.id, verification_status: 'pending' }).update({
+      verification_status: d.approve ? 'approved' : 'rejected',
+      verification_note: d.approve ? null : d.note || 'ID could not be verified.'
+    })
+    if (!n) throw new AppError(409, 'No pending request for this student.', 'STATE')
+    await notify(db, req.params.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on Kashere.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
+    await log(req.user.id, d.approve ? 'verify_approve' : 'verify_reject', req.params.id, d.note)
     res.json({ ok: true })
   }))
 
@@ -112,6 +113,5 @@ export default function adminRoutes(db) {
     const rows = await db('users').where('account_type', 'vendor').orderBy('created_at', 'desc').limit(100)
     res.json({ items: rows.map((u) => ({ id: u.id, name: u.name, businessName: u.business_name, matric: u.matric, active: isVendorActive(u), expiresAt: u.vendor_expires_at })) })
   }))
-  void config
   return r
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BadgeCheck, Camera, Clock, Lock, ShieldCheck, XCircle } from 'lucide-react'
 import { Button } from '../components/ui/Button'
@@ -14,6 +14,7 @@ export function VerifyPage() {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   if (!currentUser) return <div className="container"><div className="empty"><Lock size={36} /><h3>Log in to verify your student status</h3><Link to="/login" className="btn btn--primary">Log in</Link></div></div>
   const status = currentUser.verificationStatus
@@ -22,7 +23,6 @@ export function VerifyPage() {
     const f = e.target.files?.[0]
     if (!f) return
     if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) return show('Choose a JPG, PNG or WebP image under 5MB.', 'error')
-    if (preview) URL.revokeObjectURL(preview)
     setFile(f); setPreview(URL.createObjectURL(f))
   }
   const submit = async (e) => {

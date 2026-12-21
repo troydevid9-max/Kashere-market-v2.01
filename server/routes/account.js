@@ -50,18 +50,31 @@ export default function accountRoutes(db) {
     if (req.user.account_type !== 'vendor' && !isVendorActive(req.user)) throw new AppError(403, 'Vendors only.', 'FORBIDDEN')
     const uid = req.user.id
     const real = ['paid', 'shipped', 'delivered', 'confirmed']
-    const day = (n) => addDays(now(), -n)
-    const sumSince = async (from, to) => Number((await db('orders').where({ seller_id: uid }).whereIn('status', real).andWhere('paid_at', '>=', from).andWhere('paid_at', '<', to).sum({ s: 'subtotal' }).first()).s || 0)
-    const cntSince = async (from, to) => Number((await db('orders').where({ seller_id: uid }).whereIn('status', real).andWhere('paid_at', '>=', from).andWhere('paid_at', '<', to).count({ c: '*' }).first()).c)
-    const thisSales = await sumSince(day(7), addDays(now(), 1)), prevSales = await sumSince(day(14), day(7))
-    const thisOrders = await cntSince(day(7), addDays(now(), 1)), prevOrders = await cntSince(day(14), day(7))
-    const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null)
+    const nowIso = now()
+    const day = (n) => addDays(nowIso, -n)
+    const d7 = day(7), d14 = day(14), tomorrow = addDays(nowIso, 1)
     const series = []
+    const buckets = []
     for (let i = 6; i >= 0; i--) {
       const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - i)
       const from = d0.toISOString(), to = new Date(d0.getTime() + 86400000).toISOString()
-      series.push({ date: from.slice(0, 10), value: await sumSince(from, to) })
+      buckets.push({ from, to, value: 0 })
     }
+    const minFrom = buckets[0].from < d14 ? buckets[0].from : d14
+    const rows14 = await db('orders').where({ seller_id: uid }).whereIn('status', real)
+      .andWhere('paid_at', '>=', minFrom).andWhere('paid_at', '<', tomorrow)
+      .select('subtotal', 'paid_at')
+    let thisSales = 0, prevSales = 0, thisOrders = 0, prevOrders = 0
+    for (const o of rows14) {
+      const amt = Number(o.subtotal || 0)
+      if (o.paid_at >= d7 && o.paid_at < tomorrow) { thisSales += amt; thisOrders += 1 }
+      else if (o.paid_at >= d14 && o.paid_at < d7) { prevSales += amt; prevOrders += 1 }
+      for (const b of buckets) {
+        if (o.paid_at >= b.from && o.paid_at < b.to) { b.value += amt; break }
+      }
+    }
+    for (const b of buckets) series.push({ date: b.from.slice(0, 10), value: b.value })
+    const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null)
     const held = await db('orders').where({ seller_id: uid }).whereIn('status', ['paid', 'shipped', 'delivered']).select('subtotal', 'delivery_fee')
     const pending = held.reduce((s, o) => s + o.subtotal - Math.round((o.subtotal * config.commissionPercent) / 100) + o.delivery_fee, 0)
     const active = Number((await db('products').where({ seller_id: uid, status: 'active' }).count({ c: '*' }).first()).c)

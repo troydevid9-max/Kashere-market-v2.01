@@ -34,12 +34,17 @@ function actionsFor(o, viewerId, isAdmin, hasReview) {
   return a
 }
 
+const toNaira = (kobo) => {
+  const n = Number(kobo)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n / 100) : 0
+}
+
 export function paystackWebhook(db) {
   return asyncH(async (req, res) => {
     if (!paystack.validSignature(req.body, req.get('x-paystack-signature'))) return res.status(401).end()
     let evt; try { evt = JSON.parse(req.body.toString('utf8')) } catch { return res.status(400).end() }
     if (evt.event === 'charge.success' && evt.data?.reference) {
-      try { await settlePayment(db, evt.data.reference, Math.round(Number(evt.data.amount) / 100)) } catch (e) { if (!(e instanceof AppError)) throw e }
+      try { await settlePayment(db, evt.data.reference, toNaira(evt.data.amount)) } catch (e) { if (!(e instanceof AppError)) throw e }
     }
     res.status(200).end() // always 200 once the signature is valid so Paystack stops retrying
   })
@@ -103,7 +108,7 @@ export default function orderRoutes(db) {
     if (p.status === 'success') return res.json({ status: 'success', kind: p.kind })
     if (p.provider === 'mock') return res.json({ status: p.status, kind: p.kind })
     const d = await paystack.verify(p.reference)
-    if (d.status === 'success') { await settlePayment(db, p.reference, Math.round(Number(d.amount) / 100)); return res.json({ status: 'success', kind: p.kind }) }
+    if (d.status === 'success') { await settlePayment(db, p.reference, toNaira(d.amount)); return res.json({ status: 'success', kind: p.kind }) }
     if (['failed', 'abandoned', 'reversed'].includes(d.status)) await failPayment(db, p.reference)
     res.json({ status: d.status === 'success' ? 'success' : p.status, kind: p.kind })
   }))

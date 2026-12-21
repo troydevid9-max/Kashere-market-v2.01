@@ -26,14 +26,37 @@ export default function messageRoutes(db) {
 
   r.get('/conversations', asyncH(async (req, res) => {
     const convs = await db('conversations').where((b) => b.where('user_a', req.user.id).orWhere('user_b', req.user.id)).orderBy('last_message_at', 'desc').limit(60)
-    const out = []
-    for (const c of convs) {
+    if (!convs.length) return res.json({ items: [], unread: 0 })
+
+    const convIds = convs.map((c) => c.id)
+    const otherIds = [...new Set(convs.map((c) => (c.user_a === req.user.id ? c.user_b : c.user_a)))]
+
+    const [users, unreadRows, lastRows] = await Promise.all([
+      db('users').whereIn('id', otherIds).select('id', 'name'),
+      db('messages').whereIn('conversation_id', convIds).whereNot({ sender_id: req.user.id }).whereNull('read_at')
+        .groupBy('conversation_id').select('conversation_id').count({ c: '*' }),
+      db('messages').whereIn('conversation_id', convIds)
+        .groupBy('conversation_id').select('conversation_id').max({ id: 'id' })
+    ])
+
+    const lastIds = lastRows.map((row) => row.id).filter(Boolean)
+    const lastMsgs = lastIds.length ? await db('messages').whereIn('id', lastIds).select('conversation_id', 'body') : []
+
+    const userById = new Map(users.map((u) => [u.id, u]))
+    const unreadByConv = new Map(unreadRows.map((row) => [row.conversation_id, Number(row.c)]))
+    const lastByConv = new Map(lastMsgs.map((m) => [m.conversation_id, m.body]))
+
+    const out = convs.map((c) => {
       const otherId = c.user_a === req.user.id ? c.user_b : c.user_a
-      const other = await db('users').where({ id: otherId }).first('id', 'name')
-      const last = await db('messages').where({ conversation_id: c.id }).orderBy('id', 'desc').first()
-      const unread = Number((await db('messages').where({ conversation_id: c.id }).whereNot({ sender_id: req.user.id }).whereNull('read_at').count({ c: '*' }).first()).c)
-      out.push({ id: c.id, other, lastMessage: last?.body || '', lastAt: c.last_message_at, unread, productId: c.product_id })
-    }
+      return {
+        id: c.id,
+        other: userById.get(otherId) || null,
+        lastMessage: lastByConv.get(c.id) || '',
+        lastAt: c.last_message_at,
+        unread: unreadByConv.get(c.id) || 0,
+        productId: c.product_id
+      }
+    })
     res.json({ items: out, unread: out.reduce((s, c) => s + c.unread, 0) })
   }))
 

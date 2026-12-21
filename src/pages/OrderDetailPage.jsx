@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, Check, Clock, MessageSquare, PackageCheck, ShieldCheck, Star, Truck, AlertTriangle, SearchX } from 'lucide-react'
 import { ProductImage } from '../components/ui/ProductImage'
@@ -24,6 +24,7 @@ function Order({ order, reload }) {
   const [busy, setBusy] = useState('')
   const [photo, setPhoto] = useState(null)
   const [preview, setPreview] = useState(null)
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   const [received, setReceived] = useState(false)
   const [modal, setModal] = useState(null)
   const [complaint, setComplaint] = useState({ type: '', description: '' })
@@ -42,7 +43,6 @@ function Order({ order, reload }) {
   const pick = (e) => {
     const f = e.target.files?.[0]; if (!f) return
     if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) return show('Choose a JPG, PNG or WebP image under 5MB.', 'error')
-    if (preview) URL.revokeObjectURL(preview)
     setPhoto(f); setPreview(URL.createObjectURL(f))
   }
   const confirm = () => run('confirm', async () => { const f = new FormData(); f.append('photo', photo); await api.upload(`/api/orders/${order.id}/confirm`, f) }, 'Thanks! Payment released to the seller.')
@@ -79,7 +79,7 @@ function Order({ order, reload }) {
       )}
 
       {order.status === 'paid' && isBuyer && <div className="panel-tint"><ShieldCheck size={20} />Your {naira(order.total)} is held in escrow. The seller has been told to deliver your item.</div>}
-      {order.status === 'paid' && !isBuyer && <div className="panel-tint"><Clock size={20} />Paid and held in escrow. Deliver the item, then mark it shipped. YouYou&apos;re paid {naira(order.subtotal - Math.round(order.subtotal * 0.06) + order.deliveryFee)}-ish once the buyer confirms.apos;re paid once the buyer confirms.</div>}
+      {order.status === 'paid' && !isBuyer && <div className="panel-tint"><Clock size={20} />Paid and held in escrow. Deliver the item, then mark it shipped. You&apos;re paid {naira(order.subtotal - Math.round(order.subtotal * 0.06) + order.deliveryFee)} once the buyer confirms.</div>}
       {order.status === 'delivered' && order.autoReleaseAt && <div className="panel-tint"><Clock size={20} />{isBuyer ? `Confirm with a photo, or report a problem. If you do nothing, payment is released to the seller on ${fmtDate(order.autoReleaseAt)}.` : `If the buyer doesn't respond, you're paid automatically on ${fmtDate(order.autoReleaseAt)}.`}</div>}
       {order.status === 'confirmed' && <div className="panel-tint"><ShieldCheck size={20} />{isBuyer ? 'Completed. The seller has been paid.' : `Completed. ${naira(order.sellerPayout)} was added to your wallet (after ${naira(order.commission)} commission).`}</div>}
       {order.status === 'refunded' && <div className="panel-tint"><AlertTriangle size={20} />{isBuyer ? `${naira(order.total)} was refunded to your wallet.` : 'This order was refunded to the buyer.'}</div>}
