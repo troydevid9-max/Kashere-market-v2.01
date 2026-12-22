@@ -11,7 +11,7 @@ export function createDb({ file, schema } = {}) {
       client: "pg",
       connection: {
         connectionString: config.databaseUrl,
-        ssl: config.prod ? { rejectUnauthorized: true } : false,
+        ssl: config.prod ? { rejectUnauthorized: false } : false,
       },
       pool: { min: 0, max: 10 },
       ...(schema ? { searchPath: [schema] } : {}),
