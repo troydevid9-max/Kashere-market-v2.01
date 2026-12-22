@@ -14,6 +14,9 @@ export const config = {
   databaseUrl: env.DATABASE_URL || '',
   sqliteFile: env.SQLITE_FILE || path.join(here, 'data', 'kashere.db'),
   uploadDir: env.UPLOAD_DIR || path.join(here, 'uploads'),
+  cloudinaryCloudName: env.CLOUDINARY_CLOUD_NAME || '',
+  cloudinaryApiKey: env.CLOUDINARY_API_KEY || '',
+  cloudinaryApiSecret: env.CLOUDINARY_API_SECRET || '',
   appUrl: env.APP_URL || 'http://localhost:5173',
   paystackSecret: env.PAYSTACK_SECRET_KEY || '',
   // Mock payments exist ONLY outside production and only when no Paystack key is set.

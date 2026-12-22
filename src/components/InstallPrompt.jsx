@@ -34,10 +34,10 @@ export function InstallPrompt() {
     <>
       {!online && <div className="offline-bar" role="status"><WifiOff size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> You&apos;re offline. Some things won&apos;t load until you reconnect.</div>}
       {show && (
-        <div className="install" role="dialog" aria-label="Install Kashere">
+        <div className="install" role="dialog" aria-label="Install KASMART">
           <div className="install__icon"><Download size={20} /></div>
           <div className="grow">
-            <b>Install Kashere</b>
+            <b>Install KASMART</b>
             <p>{evt ? 'Add it to your home screen for one-tap access.' : <>Tap <Share size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> then &ldquo;Add to Home Screen&rdquo;.</>}</p>
           </div>
           {evt && <Button size="sm" onClick={install}>Install</Button>}

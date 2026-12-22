@@ -39,7 +39,7 @@ export function SellPage() {
           <div className="empty card" style={{ background: '#fff' }}>
             <Lock size={36} />
             <h3>Log in to list an item</h3>
-            <p>Only verified FUKASHERE students can sell on Kashere.</p>
+            <p>Only verified FUKASHERE students can sell on KASMART.</p>
             <Link to="/login" className="btn btn--primary">Log in</Link>
           </div>
         </div></div>
@@ -91,7 +91,7 @@ export function SellPage() {
           <div className="sell__head">
             <div>
               <h2 className="sell__title">Add Product</h2>
-              <p className="muted">List your product and reach fellow Kashere students.</p>
+              <p className="muted">List your product and reach fellow FUKASHERE students.</p>
             </div>
             {(currentUser.isVendor || currentUser.isVerified) && (
               <span className="badge" style={{ height: 38, padding: '0 14px', fontSize: 13.5 }}><BadgeCheck size={17} /> Verified Seller</span>

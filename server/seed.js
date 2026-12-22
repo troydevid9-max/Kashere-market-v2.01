@@ -59,7 +59,7 @@ export async function seed(db, { quiet = false } = {}) {
   }
   await mkOrder(musa, aisha, products[0], 'paid', 1)
   await mkOrder(ibrahim, aisha, products[2], 'shipped', 2)
-  await db('notifications').insert([{ user_id: aisha.id, title: 'Welcome to Kashere', body: 'Your vendor badge is active.', link: '/dashboard', created_at: now() }])
+  await db('notifications').insert([{ user_id: aisha.id, title: 'Welcome to KASMART', body: 'Your vendor badge is active.', link: '/dashboard', created_at: now() }])
 
   if (!quiet) console.log(`Seeded demo data.\n  Student/vendor login: FUK/CS/21/0045  /  password123\n  Admin login:          ADMIN           /  Admin@12345`)
   return true

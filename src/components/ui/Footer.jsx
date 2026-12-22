@@ -36,7 +36,7 @@ export function Footer() {
           </div>
         </div>
         <div className="footer__bar">
-          <span>© 2026 Kashere Student Marketplace</span>
+          <span>© 2026 KASMART</span>
           <span>Made for FUKASHERE students</span>
         </div>
       </div>

@@ -567,10 +567,16 @@
   height: 18px;
   border-radius: 50%;
   background: var(--surface);
-  color: var(--g-800) !important;
+  color: var(--g-800);
   display: grid;
   place-items: center;
-  opacity: 1 !important;
+  opacity: 1;
+}
+
+.opt.is-on .opt__tick,
+.opt.is-on .opt__tick svg {
+  color: var(--g-800);
+  opacity: 1;
 }
 
 .opts--3 .opt {
@@ -721,18 +727,6 @@
   width: 36%;
   height: 36%;
   opacity: .9;
-}
-
-.pimg::before {
-  content: '';
-  position: absolute;
-  width: 70%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .55);
-}
-
-.pimg>svg {
   position: relative;
 }
 
@@ -1478,13 +1472,13 @@
   }
 }
 
-.nav__msg {
-  display: none !important;
+.nav__icons .nav__msg {
+  display: none;
 }
 
 @media (min-width: 900px) {
-  .nav__msg {
-    display: grid !important;
+  .nav__icons .nav__msg {
+    display: grid;
   }
 }
 
@@ -1561,10 +1555,6 @@
 .badge--solid {
   background: var(--g-700);
   color: #fff;
-}
-
-.pimg::before {
-  background: rgba(255, 255, 255, .6);
 }
 
 .spin {
@@ -1656,13 +1646,4 @@
     right: 20px;
     margin: 0;
   }
-}
-
-/* Erases the dynamic background layout circles on both shop cards and detail page headers */
-.pimg::before,
-.div.pimg::before,
-.div.gal_main .pimg::before {
-  display: none !important;
-  content: none !important;
-  background: transparent !important;
 }

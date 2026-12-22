@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireVerified, isVendorActive } from '../lib/auth.js'
 import { publicUser, ratingsMap, ratingFor } from '../lib/serialize.js'
-import { uploadPublic, checkImages, removeFiles, publicUrl } from '../lib/uploads.js'
+import { uploadPublic, checkImages, savePublicImages, removeStoredPublic } from '../lib/uploads.js'
 import { CATEGORIES, CATEGORY_IDS, CONDITIONS, DELIVERY, DELIVERY_LOCATIONS, MAX_DELIVERY_FEE } from '../lib/constants.js'
 
 const listSchema = z.object({
@@ -71,20 +71,21 @@ export default function catalogRoutes(db) {
 
   r.post('/products', requireAuth, requireVerified, uploadPublic.array('images', 5), asyncH(async (req, res) => {
     const files = req.files || []
+    const parsed = z.object(productFields).safeParse(req.body)
+    if (!parsed.success) throw new AppError(400, `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`, 'VALIDATION')
+    if (!files.length) throw new AppError(400, 'images: add at least one photo', 'VALIDATION')
+    checkImages(files)
+    const urls = await savePublicImages(files)
     try {
-      checkImages(files)
-      const parsed = z.object(productFields).safeParse(req.body)
-      if (!parsed.success) throw new AppError(400, `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`, 'VALIDATION')
-      if (!files.length) throw new AppError(400, 'images: add at least one photo', 'VALIDATION')
       const d = parsed.data, id = crypto.randomUUID()
       const deliveryFee = d.delivery === 'pickup' ? 0 : d.deliveryFee
       await db.transaction(async (trx) => {
         await trx('products').insert({ id, seller_id: req.user.id, title: d.title, description: d.description, price: d.price, quantity: d.quantity,
           category: d.category, condition: d.condition, delivery: d.delivery, delivery_fee: deliveryFee, delivery_location: d.deliveryLocation || null, created_at: now(), updated_at: now() })
-        await trx('product_images').insert(files.map((f, i) => ({ product_id: id, url: publicUrl(f), position: i })))
+        await trx('product_images').insert(urls.map((url, i) => ({ product_id: id, url, position: i })))
       })
       res.status(201).json({ product: (await hydrate([await db('products').where({ id }).first()]))[0] })
-    } catch (e) { removeFiles(files); throw e }
+    } catch (e) { await removeStoredPublic(urls); throw e }
   }))
 
   r.patch('/products/:id', requireAuth, validate(z.object({

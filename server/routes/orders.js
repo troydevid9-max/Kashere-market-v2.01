@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import { config } from '../config.js'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireVerified } from '../lib/auth.js'
@@ -9,7 +8,7 @@ import { settlePayment, failPayment } from '../lib/payments.js'
 import { startPayment } from '../lib/paymentsInit.js'
 import * as paystack from '../lib/paystack.js'
 import { notify } from '../lib/notify.js'
-import { uploadPrivate, checkImages, removeFiles, privateName, privatePath } from '../lib/uploads.js'
+import { uploadPrivate, checkImages, savePrivateImage, removeStoredPrivate, sendPrivateImage, FOLDERS } from '../lib/uploads.js'
 import { COMPLAINT_TYPES, DELIVERY_LOCATIONS } from '../lib/constants.js'
 
 const checkoutSchema = z.object({
@@ -156,26 +155,25 @@ export default function orderRoutes(db) {
   // Buyer confirms receipt WITH a photo -> escrow releases to the seller.
   r.post('/orders/:id/confirm', requireAuth, uploadPrivate.single('photo'), asyncH(async (req, res) => {
     const file = req.file
+    const o = await loadOrder(req.params.id, req.user)
+    if (o.buyer_id !== req.user.id) throw new AppError(403, 'Only the buyer can confirm receipt.', 'FORBIDDEN')
+    if (!ACTIVE.includes(o.status)) throw new AppError(409, `This order is "${o.status}" and cannot be confirmed.`, 'STATE')
+    if (!file) throw new AppError(400, 'photo: upload a photo of the item you received', 'VALIDATION')
+    checkImages([file])
+    const storedRef = await savePrivateImage(file, FOLDERS.receipts)
     try {
-      const o = await loadOrder(req.params.id, req.user)
-      if (o.buyer_id !== req.user.id) throw new AppError(403, 'Only the buyer can confirm receipt.', 'FORBIDDEN')
-      if (!ACTIVE.includes(o.status)) throw new AppError(409, `This order is "${o.status}" and cannot be confirmed.`, 'STATE')
-      if (!file) throw new AppError(400, 'photo: upload a photo of the item you received', 'VALIDATION')
-      checkImages([file])
       await db.transaction(async (trx) => {
-        await trx('orders').where({ id: o.id }).update({ receipt_photo: privateName(file) })
+        await trx('orders').where({ id: o.id }).update({ receipt_photo: storedRef })
         await releaseOrder(trx, o)
       })
       res.json({ order: await dto(await loadOrder(o.id, req.user), req.user) })
-    } catch (e) { if (file) removeFiles([file]); throw e }
+    } catch (e) { await removeStoredPrivate([storedRef]); throw e }
   }))
 
   r.get('/orders/:id/receipt', requireAuth, asyncH(async (req, res) => {
     const o = await loadOrder(req.params.id, req.user)
     if (!o.receipt_photo) throw new AppError(404, 'No photo for this order.', 'NOT_FOUND')
-    const p = privatePath(o.receipt_photo)
-    if (!fs.existsSync(p)) throw new AppError(404, 'Photo missing.', 'NOT_FOUND')
-    res.set('Cache-Control', 'private, max-age=300').sendFile(p)
+    await sendPrivateImage(res, o.receipt_photo, { cacheControl: 'private, max-age=300' })
   }))
 
   r.post('/orders/:id/cancel', requireAuth, asyncH(async (req, res) => {

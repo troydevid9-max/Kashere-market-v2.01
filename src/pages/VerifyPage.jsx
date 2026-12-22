@@ -39,7 +39,7 @@ export function VerifyPage() {
   return (
     <div className="container verify">
       <h1>Verify your student status</h1>
-      <p className="muted">Kashere is only for FUKASHERE students. This keeps scammers out and protects everyone&apos;s money.</p>
+      <p className="muted">KASMART is only for FUKASHERE students. This keeps scammers out and protects everyone&apos;s money.</p>
 
       {status === 'approved' && (
         <section className="card card--pad verify__state"><BadgeCheck size={40} /><h2>You&apos;re verified</h2><p className="muted">You can buy, sell and use your wallet.</p><Button onClick={() => navigate('/sell')}>Add a product</Button></section>

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
    centred in the upper half, like your current logo).
    If you use another file name/type, change LOGO_SRC below.
    LogoMark shows only the bag icon cropped from that image; the
-   "Kashere / Student Marketplace" text beside it is live text.
+   "KASMART / Student Marketplace" text beside it is live text.
 ---------------------------------------------------------------- */
 // eslint-disable-next-line react-refresh/only-export-components
 export const LOGO_SRC = '/brand/logo.jpg'
@@ -26,10 +26,10 @@ export function LogoMark({ size = 40 }) {
 export function Logo({ to = '/', light = false, size = 40, stacked = true }) {
   const color = light ? '#fff' : 'var(--g-900)'
   return (
-    <Link to={to} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color }} aria-label="Kashere Student Marketplace home">
+    <Link to={to} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color }} aria-label="KASMART home">
       <LogoMark size={size} />
       <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.05 }}>
-        <span style={{ fontWeight: 800, fontSize: size * 0.5, letterSpacing: '-0.02em' }}>Kashere</span>
+        <span style={{ fontWeight: 800, fontSize: size * 0.5, letterSpacing: '-0.02em' }}>KASMART</span>
         {stacked && <span className="logo__sub" style={{ fontSize: size * 0.3, opacity: 0.75, fontWeight: 500 }}>Student Marketplace</span>}
       </span>
     </Link>

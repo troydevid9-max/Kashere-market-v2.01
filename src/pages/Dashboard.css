@@ -1,4 +1,4 @@
-.dgrid { display: grid; gap: 18px; grid-template-columns: 1fr; }
+.dgrid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1200px) { .dgrid { grid-template-columns: minmax(0, 1fr) 290px; } }
 .dcol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
@@ -53,7 +53,8 @@
 .vbar .btn { margin-left: auto; }
 .pagehead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .pagehead h1 { font-size: 24px; font-weight: 800; }
-.dtable { background: var(--surface); border: 1px solid #e6e6e6; border-radius: 22px; overflow: hidden; }
+.dtable { background: var(--surface); border: 1px solid #e6e6e6; border-radius: 22px; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dtable .table { min-width: 640px; }
 .vgrid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
 @media (min-width: 900px) { .vgrid { grid-template-columns: 1fr 1fr; } }
 .vgrid .dcol { gap: 16px; }

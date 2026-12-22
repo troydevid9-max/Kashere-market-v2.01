@@ -19,7 +19,7 @@ const TITLES = { overview: 'Overview', verifications: 'Student IDs', users: 'Use
 function Overview() {
   const q = useApi('/api/admin/stats', { interval: 30000 })
   return <Async q={q}>{(s) => (
-    <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+    <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
       {[['Total users', s.users, `+${s.newUsersThisMonth} this month`], ['Verified students', s.verifiedUsers, `${s.pendingVerifications} waiting`], ['Active listings', s.activeListings], ['Completed orders', s.completedOrders],
         ['Escrow held', naira(s.escrowHeld)], ['Platform revenue', naira(s.platformRevenue), 'Commission earned'], ['Active vendors', s.activeVendors], ['Open disputes', s.openDisputes], ['Pending withdrawals', s.pendingWithdrawals]].map(([l, v, sub]) => (
         <div className="dcard stat" key={l}><div><small>{l}</small><strong>{v}</strong>{sub && <span>{sub}</span>}</div></div>
@@ -63,7 +63,7 @@ function UsersTab() {
   const ban = async (u) => { try { await api.post(`/api/admin/users/${u.id}/ban`, { banned: !u.banned }); show(u.banned ? 'User restored.' : 'User banned.'); q.reload() } catch (e) { show(e.message, 'error') } }
   return (
     <>
-      <label className="field__box" style={{ maxWidth: 360, marginBottom: 14 }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, email or matric" aria-label="Search users" /></label>
+      <label className="field__box" style={{ width: '100%', maxWidth: 360, marginBottom: 14 }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, email or matric" aria-label="Search users" /></label>
       <Async q={q}>{(d) => (
         <div className="dtable tablewrap"><table className="table">
           <thead><tr><th>Name</th><th>Matric</th><th>Status</th><th>Role</th><th>Wallet</th><th>Joined</th><th><span className="sr-only">Actions</span></th></tr></thead>

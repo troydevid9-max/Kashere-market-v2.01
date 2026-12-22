@@ -4,7 +4,7 @@ import { config } from '../config.js'
 import { asyncH, AppError, validate, z, now, addDays } from '../lib/http.js'
 import { requireAuth, requireVerified, isVendorActive } from '../lib/auth.js'
 import { startPayment } from '../lib/paymentsInit.js'
-import { uploadPrivate, checkImages, removeFiles, privateName } from '../lib/uploads.js'
+import { uploadPrivate, checkImages, savePrivateImage, removeStoredPrivate, FOLDERS } from '../lib/uploads.js'
 import { notify } from '../lib/notify.js'
 
 export default function accountRoutes(db) {
@@ -14,14 +14,15 @@ export default function accountRoutes(db) {
   // ---- student verification ----
   r.post('/me/verification', uploadPrivate.single('idPhoto'), asyncH(async (req, res) => {
     const file = req.file
+    if (req.user.verification_status === 'approved') throw new AppError(409, 'You are already verified.', 'STATE')
+    if (!file) throw new AppError(400, 'idPhoto: upload a photo of your student ID card', 'VALIDATION')
+    checkImages([file])
+    const storedRef = await savePrivateImage(file, FOLDERS.ids)
     try {
-      if (req.user.verification_status === 'approved') throw new AppError(409, 'You are already verified.', 'STATE')
-      if (!file) throw new AppError(400, 'idPhoto: upload a photo of your student ID card', 'VALIDATION')
-      checkImages([file])
-      await db('users').where({ id: req.user.id }).update({ id_photo: privateName(file), verification_status: 'pending', verification_note: null })
+      await db('users').where({ id: req.user.id }).update({ id_photo: storedRef, verification_status: 'pending', verification_note: null })
       for (const a of await db('users').where({ is_admin: 1 }).select('id')) await notify(db, a.id, 'Verification request', `${req.user.name} submitted a student ID.`, '/admin')
       res.status(201).json({ verificationStatus: 'pending' })
-    } catch (e) { if (file) removeFiles([file]); throw e }
+    } catch (e) { await removeStoredPrivate([storedRef]); throw e }
   }))
 
   // ---- vendor badge ----

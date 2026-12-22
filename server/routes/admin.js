@@ -1,11 +1,10 @@
 import { Router } from 'express'
-import fs from 'node:fs'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireAdmin, isVendorActive } from '../lib/auth.js'
 import { releaseOrder, refundOrder } from '../lib/orders.js'
 import * as ledger from '../lib/ledger.js'
 import { notify } from '../lib/notify.js'
-import { privatePath } from '../lib/uploads.js'
+import { sendPrivateImage } from '../lib/uploads.js'
 
 export default function adminRoutes(db) {
   const r = Router()
@@ -49,9 +48,7 @@ export default function adminRoutes(db) {
   r.get('/verifications/:id/photo', asyncH(async (req, res) => {
     const u = await db('users').where({ id: req.params.id }).first()
     if (!u?.id_photo) throw new AppError(404, 'No ID photo.', 'NOT_FOUND')
-    const p = privatePath(u.id_photo)
-    if (!fs.existsSync(p)) throw new AppError(404, 'Photo missing.', 'NOT_FOUND')
-    res.set('Cache-Control', 'private, no-store').sendFile(p)
+    await sendPrivateImage(res, u.id_photo, { cacheControl: 'private, no-store' })
   }))
   r.post('/verifications/:id/decision', validate(z.object({ approve: z.boolean(), note: z.string().trim().max(200).optional() })), asyncH(async (req, res) => {
     const d = req.valid
@@ -60,7 +57,7 @@ export default function adminRoutes(db) {
       verification_note: d.approve ? null : d.note || 'ID could not be verified.'
     })
     if (!n) throw new AppError(409, 'No pending request for this student.', 'STATE')
-    await notify(db, req.params.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on Kashere.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
+    await notify(db, req.params.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on KASMART.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
     await log(req.user.id, d.approve ? 'verify_approve' : 'verify_reject', req.params.id, d.note)
     res.json({ ok: true })
   }))

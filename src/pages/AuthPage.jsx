@@ -94,7 +94,7 @@ export function LoginPage() {
           <div className="row" style={{ gap: 12 }}>
             <LogoMark size={52} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>KASMART</div>
               <div style={{ color: 'var(--muted)', fontSize: 14 }}>Student Marketplace</div>
             </div>
           </div>
@@ -179,7 +179,7 @@ export function SignupPage() {
             <button className="gband__back" style={{ color: 'var(--g-900)' }} onClick={() => switchTo('student')} aria-label="Back to student sign up"><ArrowLeft size={22} /></button>
             <LogoMark size={46} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--g-900)' }}>KASMART</div>
               <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>Student Marketplace</div>
             </div>
           </div>
@@ -237,13 +237,13 @@ export function SignupPage() {
           <div className="row" style={{ gap: 12 }}>
             <LogoMark size={52} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>KASMART</div>
               <div style={{ color: 'var(--muted)', fontSize: 14 }}>Student Marketplace</div>
             </div>
           </div>
         </div>
         <h1 className="auth__title">Create account</h1>
-        <p className="auth__lead">Join Kashere Student Marketplace and start buying and selling with confidence.</p>
+        <p className="auth__lead">Join KASMART and start buying and selling with confidence.</p>
         <div className="seg" role="group" aria-label="Account type" style={{ marginBottom: 16 }}>
           <button type="button" className="is-on" aria-pressed="true">Student</button>
           <button type="button" aria-pressed="false" onClick={() => switchTo('vendor')}>Vendor</button>

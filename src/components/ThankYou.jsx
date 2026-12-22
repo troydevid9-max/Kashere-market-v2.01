@@ -21,7 +21,7 @@ export function ThankYou({ codes = [], lines = [] }) {
       </div>
       <div className="ty__after">
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>{codes.map((c) => <span key={c} className="ty__code">ORDER {c}</span>)}</div>
-        <p>Thank you! Every confirmation you make keeps Kashere safe for the whole campus.</p>
+        <p>Thank you! Every confirmation you make keeps KASMART safe for the whole campus.</p>
         <div className="row">
           <Button size="lg" onClick={() => navigate('/orders')}>View my orders</Button>
           <Button size="lg" variant="secondary" onClick={() => navigate('/')}>Go to the main page</Button>

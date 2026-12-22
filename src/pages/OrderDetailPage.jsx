@@ -169,7 +169,7 @@ function Order({ order, reload }) {
         </form>
       </Modal>
       <Modal open={modal === 'cancel'} onClose={() => setModal(null)} title="Cancel this order?">
-        <p className="muted" style={{ marginBottom: 16 }}>{isBuyer ? `${naira(order.total)} goes back to your Kashere wallet.` : 'The buyer will be refunded in full.'}</p>
+        <p className="muted" style={{ marginBottom: 16 }}>{isBuyer ? `${naira(order.total)} goes back to your KASMART wallet.` : 'The buyer will be refunded in full.'}</p>
         <div className="row" style={{ gap: 10 }}><Button variant="secondary" block onClick={() => setModal(null)}>Keep order</Button><Button variant="danger" block loading={busy === 'cancel'} onClick={() => run('cancel', async () => { await api.post(`/api/orders/${order.id}/cancel`); setModal(null) }, 'Order cancelled and refunded.')}>Cancel &amp; refund</Button></div>
       </Modal>
       <Modal open={modal === 'review'} onClose={() => setModal(null)} title="Rate this seller">
