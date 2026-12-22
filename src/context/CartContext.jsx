@@ -14,7 +14,7 @@ export function CartProvider({ children }) {
     const cap = Math.min(20, product.quantity ?? 20)
     setItems((cur) => {
       const found = cur.find((i) => i.id === product.id)
-      const snap = { id: product.id, title: product.title, price: product.price, image: product.images?.[0] || null, category: product.category, sellerId: product.seller?.id, max: product.quantity }
+      const snap = { id: product.id, title: product.title, price: product.price, image: product.images?.[0] || null, category: product.category, sellerId: product.seller?.id, deliveryFee: Number(product.deliveryFee || 0), delivery: product.delivery || 'delivery', max: product.quantity }
       if (found) return cur.map((i) => (i.id === product.id ? { ...i, ...snap, quantity: Math.min(cap, i.quantity + qty) } : i))
       return [...cur, { ...snap, quantity: Math.min(cap, qty) }]
     })
@@ -27,7 +27,7 @@ export function CartProvider({ children }) {
     items, addToCart, updateQuantity, removeFromCart, clearCart,
     itemCount: items.reduce((s, i) => s + i.quantity, 0),
     getCartTotal: () => items.reduce((s, i) => s + i.price * i.quantity, 0),
-    getCartItemsWithProducts: () => items.map((i) => ({ quantity: i.quantity, product: { id: i.id, title: i.title, price: i.price, images: i.image ? [i.image] : [], category: i.category, sellerId: i.sellerId } }))
+    getCartItemsWithProducts: () => items.map((i) => ({ quantity: i.quantity, product: { id: i.id, title: i.title, price: i.price, images: i.image ? [i.image] : [], category: i.category, sellerId: i.sellerId, deliveryFee: Number(i.deliveryFee || 0), delivery: i.delivery || 'delivery' } }))
   }), [items, addToCart, updateQuantity, removeFromCart, clearCart])
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

@@ -5,9 +5,10 @@ import { startServer, client, login, image } from './helpers.js'
 import { config } from '../config.js'
 import { runJobs } from '../jobs.js'
 import { addDays, now } from '../lib/http.js'
+import { calcProcessingFee } from '../lib/constants.js'
 
 const MUSA = 'FUK/ME/23/0056', AISHA = 'FUK/CS/21/0045', IBRAHIM = 'FUK/EE/22/0112', FATIMA = 'FUK/BS/21/0089', ZAINAB = 'FUK/CH/22/0078'
-const pickup = (productId, qty = 1) => ({ items: [{ productId, qty }], delivery: 'delivery', name: 'Test Buyer', phone: '08012345678', place: 'Hostel A' })
+const pickup = (productId, qty = 1) => ({ items: [{ productId, qty }], delivery: 'delivery', name: 'Test Buyer', phone: '08012345678', place: 'Boys Hostel' })
 
 let S
 const as = async (id, pw) => { const c = client(S.base); await login(c, id, pw); return c }
@@ -96,7 +97,9 @@ describe('escrow: happy path', () => {
     const rev0 = (await admin.get('/api/admin/stats')).data.platformRevenue
 
     const co = await musa.post('/api/checkout', pickup(pid)); assert.equal(co.status, 201)
-    assert.equal(co.data.amount, 7000); assert.equal(await stock(pid), stock0 - 1, 'stock is reserved at checkout')
+    const expFee = calcProcessingFee(7000)
+    assert.equal(co.data.processingFee, expFee)
+    assert.equal(co.data.amount, 7000 + expFee); assert.equal(await stock(pid), stock0 - 1, 'stock is reserved at checkout')
     assert.equal((await aisha.get('/api/orders?role=seller')).data.items.find((o) => o.code === co.data.orders[0]), undefined, 'unpaid orders are hidden')
     await musa.post(`/api/payments/${co.data.reference}/mock-pay`)
     assert.equal((await musa.post(`/api/payments/${co.data.reference}/mock-pay`)).status, 200, 'paying twice is harmless')
@@ -117,7 +120,9 @@ describe('escrow: happy path', () => {
     assert.equal(done.data.order.status, 'confirmed')
     const commission = Math.round(6000 * 0.06), payout = 6000 - commission + 1000
     assert.equal(done.data.order.commission, commission); assert.equal(done.data.order.sellerPayout, payout)
-    assert.equal(commission + payout, 7000, 'commission + payout equals what the buyer paid')
+    assert.equal(done.data.order.processingFee, expFee)
+    assert.equal(commission + payout, 7000, 'commission + payout equals subtotal + delivery fee')
+    assert.equal(commission + payout + expFee, done.data.order.total, 'commission + payout + processing fee equals total paid')
     assert.equal(await wallet(aisha), wallet0 + payout)
     assert.equal((await admin.get('/api/admin/stats')).data.platformRevenue, rev0 + commission)
 
@@ -141,10 +146,54 @@ describe('escrow: happy path', () => {
     assert.equal((await musa.post('/api/checkout', pickup(laptop, 2))).data.code, 'STOCK')
     const a = await productId(musa, 'Backpack'), b = await productId(musa, 'Ankara')
     const multi = await musa.post('/api/checkout', { ...pickup(a), items: [{ productId: a, qty: 1 }, { productId: b, qty: 1 }] })
-    assert.equal(multi.status, 201); assert.equal(multi.data.orders.length, 2, 'one order per seller'); assert.equal(multi.data.amount, 15000 + 4500 + 2000)
+    assert.equal(multi.status, 201); assert.equal(multi.data.orders.length, 2, 'one order per seller')
+    const multiBase = 15000 + 4500 + 2000
+    assert.equal(multi.data.amount, multiBase + calcProcessingFee(multiBase))
     await musa.post(`/api/payments/${multi.data.reference}/mock-pay`)
     assert.equal((await S.db('orders').whereIn('code', multi.data.orders)).every((o) => o.status === 'paid'), true)
-    const pk = await musa.post('/api/checkout', { ...pickup(a), delivery: 'pickup' }); assert.equal(pk.status, 201); assert.equal(pk.data.amount, 15000, 'pickup has no delivery fee')
+    const pk = await musa.post('/api/checkout', { ...pickup(a), delivery: 'pickup' }); assert.equal(pk.status, 201)
+    assert.equal(pk.data.amount, 15000 + calcProcessingFee(15000), 'pickup has no delivery fee')
+  })
+  test('delivery fees, per-seller max, processing fee bounds, and location validation', async () => {
+    // Processing fee formula checks
+    assert.equal(calcProcessingFee(2000), 30, 'waives ₦100 under ₦2,500')
+    assert.equal(calcProcessingFee(2500), 138, 'includes ₦100 at ₦2,500+')
+    assert.equal(calcProcessingFee(200000), 2000, 'caps at ₦2,000')
+
+    const aisha = await as(AISHA), musa = await as(MUSA)
+    const mk = (extra = {}) => {
+      const f = new FormData()
+      f.append('images', image(), 'a.png'); f.append('title', extra.title || 'Test Fee Item')
+      f.append('description', 'Good quality item for testing fees'); f.append('price', String(extra.price ?? 2000))
+      f.append('quantity', '5'); f.append('category', 'academic'); f.append('condition', 'good')
+      f.append('delivery', extra.delivery || 'both')
+      if (extra.deliveryFee !== undefined) f.append('deliveryFee', String(extra.deliveryFee))
+      if (extra.deliveryLocation !== undefined) f.append('deliveryLocation', extra.deliveryLocation)
+      return f
+    }
+    assert.equal((await aisha.upload('/api/products', mk({ deliveryFee: 5001 }))).status, 400, 'rejects delivery fee > 5000')
+    assert.equal((await aisha.upload('/api/products', mk({ deliveryFee: -100 }))).status, 400, 'rejects negative delivery fee')
+    assert.equal((await aisha.upload('/api/products', mk({ deliveryLocation: 'Hostel A' }))).status, 400, 'rejects old invalid location')
+
+    const pLow = await aisha.upload('/api/products', mk({ title: 'Low Fee Item', deliveryFee: 500, deliveryLocation: 'Gate 1' }))
+    const pHigh = await aisha.upload('/api/products', mk({ title: 'High Fee Item', deliveryFee: 1800, deliveryLocation: 'Biliri Junction' }))
+    const pPick = await aisha.upload('/api/products', mk({ title: 'Pickup Only Item', delivery: 'pickup', deliveryFee: 2500 }))
+    assert.equal(pLow.status, 201); assert.equal(pLow.data.product.deliveryFee, 500)
+    assert.equal(pHigh.status, 201); assert.equal(pHigh.data.product.deliveryFee, 1800)
+    assert.equal(pPick.status, 201); assert.equal(pPick.data.product.deliveryFee, 0, 'pickup listing forces deliveryFee = 0')
+
+    // Invalid location on checkout
+    assert.equal((await musa.post('/api/checkout', { ...pickup(pLow.data.product.id), place: 'Invalid Spot' })).status, 400)
+
+    // Same seller, two items -> charges highest delivery fee (1800) ONCE
+    const same = await musa.post('/api/checkout', {
+      items: [{ productId: pLow.data.product.id, qty: 1 }, { productId: pHigh.data.product.id, qty: 1 }],
+      delivery: 'delivery', name: 'Test Buyer', phone: '08012345678', place: 'Girls Hostel'
+    })
+    assert.equal(same.status, 201)
+    assert.equal(same.data.orders.length, 1)
+    const base = 2000 + 2000 + 1800
+    assert.equal(same.data.amount, base + calcProcessingFee(base))
   })
 })
 
@@ -155,7 +204,7 @@ describe('escrow: cancel, refund and disputes', () => {
     const o = await buy(ibrahim, pid)
     assert.equal(await stock(pid), s0 - 1)
     assert.equal((await fatima.post(`/api/orders/${o.orderId}/cancel`)).data.order.status, 'refunded')
-    assert.equal(await wallet(ibrahim), w0 + 43000); assert.equal(await stock(pid), s0)
+    assert.equal(await wallet(ibrahim), w0 + 43000 + calcProcessingFee(43000)); assert.equal(await stock(pid), s0)
     assert.equal((await fatima.post(`/api/orders/${o.orderId}/cancel`)).status, 409, 'cannot refund twice')
     const o2 = await buy(ibrahim, pid); await fatima.post(`/api/orders/${o2.orderId}/ship`)
     assert.equal((await ibrahim.post(`/api/orders/${o2.orderId}/cancel`)).status, 409)
@@ -181,7 +230,7 @@ describe('escrow: cancel, refund and disputes', () => {
     const c1 = (await admin.get('/api/admin/complaints')).data.items.find((c) => c.orderId === o1.orderId)
     assert.equal((await aisha.post(`/api/admin/complaints/${c1.id}/resolve`, { resolution: 'refund' })).status, 403)
     assert.equal((await admin.post(`/api/admin/complaints/${c1.id}/resolve`, { resolution: 'refund' })).status, 200)
-    assert.equal(await wallet(musa), m0 + 16000); assert.equal(await wallet(aisha), w0)
+    assert.equal(await wallet(musa), m0 + 16000 + calcProcessingFee(16000)); assert.equal(await wallet(aisha), w0)
     assert.equal((await admin.post(`/api/admin/complaints/${c1.id}/resolve`, { resolution: 'release' })).status, 409, 'cannot resolve twice')
 
     const o2 = await buy(musa, pid)

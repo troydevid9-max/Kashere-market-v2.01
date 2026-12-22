@@ -120,6 +120,7 @@ function Order({ order, reload }) {
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
           <div className="sumrow"><span>Subtotal</span><span>{naira(order.subtotal)}</span></div>
           <div className="sumrow"><span>Delivery</span><span>{order.deliveryFee ? naira(order.deliveryFee) : 'Free'}</span></div>
+          {order.processingFee > 0 && <div className="sumrow"><span>Processing fee</span><span>{naira(order.processingFee)}</span></div>}
           <div className="sumrow sumrow--total"><span>Total</span><b>{naira(order.total)}</b></div>
         </div>
       </section>

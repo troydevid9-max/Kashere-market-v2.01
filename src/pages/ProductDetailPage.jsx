@@ -100,7 +100,7 @@ function Detail({ data }) {
           <p className="pd__desc">{product.description}</p>
           <div className="pd__facts">
             <div><ShieldCheck size={18} /> Your payment is held until you confirm the item arrived.</div>
-            <div>{product.delivery === 'pickup' ? <Store size={18} /> : <Truck size={18} />} {product.delivery === 'pickup' ? 'Pickup on campus' : product.delivery === 'both' ? 'Campus delivery or pickup' : 'Campus delivery'}{product.deliveryLocation ? ` · ${product.deliveryLocation}` : ''}</div>
+            <div>{product.delivery === 'pickup' ? <Store size={18} /> : <Truck size={18} />} {product.delivery === 'pickup' ? 'Pickup on campus (free)' : `${product.delivery === 'both' ? 'Campus delivery or pickup' : 'Campus delivery'} · ${product.deliveryFee ? `${naira(product.deliveryFee)} delivery` : 'Free delivery'}`}{product.deliveryLocation ? ` · ${product.deliveryLocation}` : ''}</div>
           </div>
         </div>
       </div>

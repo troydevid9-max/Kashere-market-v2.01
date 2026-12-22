@@ -10,13 +10,13 @@ import { startPayment } from '../lib/paymentsInit.js'
 import * as paystack from '../lib/paystack.js'
 import { notify } from '../lib/notify.js'
 import { uploadPrivate, checkImages, removeFiles, privateName, privatePath } from '../lib/uploads.js'
-import { COMPLAINT_TYPES } from '../lib/constants.js'
+import { COMPLAINT_TYPES, DELIVERY_LOCATIONS } from '../lib/constants.js'
 
 const checkoutSchema = z.object({
   items: z.array(z.object({ productId: z.string().min(1).max(60), qty: z.coerce.number().int().min(1).max(20) })).min(1).max(20),
   delivery: z.enum(['delivery', 'pickup']),
   name: z.string().trim().min(3).max(80), phone: z.string().trim().regex(/^0[789][01]\d{8}$/, 'enter an 11-digit Nigerian number'),
-  place: z.string().trim().max(120).optional(), detail: z.string().trim().max(160).optional(), note: z.string().trim().max(100).optional()
+  place: z.enum(DELIVERY_LOCATIONS).optional(), detail: z.string().trim().max(160).optional(), note: z.string().trim().max(100).optional()
 }).refine((d) => d.delivery === 'pickup' || !!d.place, { message: 'place: choose a delivery location', path: ['place'] })
 
 const ACTIVE = ['paid', 'shipped', 'delivered']
@@ -66,7 +66,7 @@ export default function orderRoutes(db) {
       db('complaints').where({ order_id: o.id }).orderBy('created_at', 'desc').first(), db('reviews').where({ order_id: o.id }).first()
     ])
     return {
-      id: o.id, code: o.code, status: o.status, subtotal: o.subtotal, deliveryFee: o.delivery_fee, total: o.total, commission: o.commission, sellerPayout: o.seller_payout,
+      id: o.id, code: o.code, status: o.status, subtotal: o.subtotal, deliveryFee: o.delivery_fee, processingFee: Number(o.processing_fee || 0), total: o.total, commission: o.commission, sellerPayout: o.seller_payout,
       deliveryMethod: o.delivery_method, address: o.address, note: o.note, hasReceipt: !!o.receipt_photo,
       createdAt: o.created_at, paidAt: o.paid_at, shippedAt: o.shipped_at, deliveredAt: o.delivered_at, confirmedAt: o.confirmed_at, autoReleaseAt: o.auto_release_at, cancelledAt: o.cancelled_at,
       items: items.map((i) => ({ productId: i.product_id, title: i.title, price: i.price, qty: i.qty, image: i.image })),
@@ -84,7 +84,7 @@ export default function orderRoutes(db) {
     const out = await createCheckout(db, req.user, { items: d.items, delivery: d.delivery, address, note: d.note })
     try {
       const pay = await startPayment(req.user, { reference: out.reference, amount: out.amount })
-      res.status(201).json({ ...pay, orders: out.orders })
+      res.status(201).json({ ...pay, processingFee: out.processingFee, orders: out.orders })
     } catch (e) {
       // Provider refused to start the payment: undo the reservation right away.
       await db.transaction(async (trx) => { for (const id of out.orderIds) { const o = await trx('orders').where({ id }).first(); await cancelPending(trx, o) } })

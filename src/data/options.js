@@ -11,4 +11,37 @@ export const ORDER_STATUS = {
   refunded: { label: 'Refunded', tone: 'gray' }, cancelled: { label: 'Cancelled', tone: 'gray' }
 }
 export const badgeClass = (tone) => (tone ? `badge badge--${tone}` : 'badge')
-export const deliveryLocations = ['Hostel A', 'Hostel B', 'Hostel C', 'Faculty of Science', 'Faculty of Arts', 'Main Gate', 'Library', 'Student Centre']
+export const MAX_DELIVERY_FEE = 5000
+
+export const deliveryLocationGroups = [
+  {
+    label: 'On Campus',
+    options: [
+      'Gate 1',
+      'Gate 2',
+      'Gate 3',
+      'College of Medical Sciences',
+      'Faculty of Agriculture',
+      'Faculty of Education',
+      'Faculty of Humanities',
+      'Faculty of Management Sciences',
+      'Faculty of Science',
+      'Faculty of Social Sciences',
+      'Boys Hostel',
+      'Girls Hostel'
+    ]
+  },
+  {
+    label: 'Outside Campus',
+    options: ['Biliri Junction', 'Marlians Gate', 'Within Kashere']
+  }
+]
+
+export const deliveryLocations = deliveryLocationGroups.flatMap((g) => g.options)
+
+/** Paystack Nigeria local processing fee: 1.5% + ₦100 (₦100 waived under ₦2,500), capped at ₦2,000. */
+export function calcProcessingFee(amount) {
+  if (!Number.isFinite(amount) || amount <= 0) return 0
+  const fee = Math.round(amount * 0.015) + (amount >= 2500 ? 100 : 0)
+  return Math.min(2000, fee)
+}

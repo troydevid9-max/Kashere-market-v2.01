@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { config } from '../config.js'
+import { calcProcessingFee } from './constants.js'
 import { AppError, now, addDays } from './http.js'
 import * as ledger from './ledger.js'
 import { notify } from './notify.js'
@@ -69,27 +70,45 @@ export async function createCheckout(db, buyer, { items, delivery, address, note
     }
 
     const groupRef = crypto.randomUUID()
-    const orderIds = [], codes = []
-    let total = 0
+    const drafts = []
     for (const [sellerId, lines] of bySeller) {
       const subtotal = lines.reduce((s, l) => s + l.p.price * l.qty, 0)
-      const fee = delivery === 'delivery' ? config.deliveryFee : 0
+      const fee = delivery === 'delivery' ? Math.max(...lines.map((l) => Number(l.p.delivery_fee || 0))) : 0
+      drafts.push({ sellerId, lines, subtotal, fee, base: subtotal + fee })
+    }
+    const cartBase = drafts.reduce((s, d) => s + d.base, 0)
+    const totalProcessingFee = calcProcessingFee(cartBase)
+    let remainingFee = totalProcessingFee
+    for (let i = 0; i < drafts.length; i++) {
+      const d = drafts[i]
+      const pf = i === drafts.length - 1
+        ? remainingFee
+        : Math.min(remainingFee, cartBase > 0 ? Math.round((totalProcessingFee * d.base) / cartBase) : 0)
+      remainingFee -= pf
+      d.processingFee = pf
+      d.total = d.base + pf
+    }
+
+    const orderIds = [], codes = []
+    let total = 0
+    for (const d of drafts) {
       const id = crypto.randomUUID(); let c = code()
       while (await trx('orders').where({ code: c }).first()) c = code()
       await trx('orders').insert({
-        id, code: c, group_ref: groupRef, buyer_id: buyer.id, seller_id: sellerId, status: 'pending_payment',
-        subtotal, delivery_fee: fee, total: subtotal + fee, delivery_method: delivery, address: address || null, note: note || null,
+        id, code: c, group_ref: groupRef, buyer_id: buyer.id, seller_id: d.sellerId, status: 'pending_payment',
+        subtotal: d.subtotal, delivery_fee: d.fee, processing_fee: d.processingFee, total: d.total,
+        delivery_method: delivery, address: address || null, note: note || null,
         created_at: now(), updated_at: now()
       })
-      await trx('order_items').insert(lines.map((l) => ({ order_id: id, product_id: l.p.id, title: l.p.title, price: l.p.price, qty: l.qty, image: firstImg[l.p.id] || null })))
-      orderIds.push(id); codes.push(c); total += subtotal + fee
+      await trx('order_items').insert(d.lines.map((l) => ({ order_id: id, product_id: l.p.id, title: l.p.title, price: l.p.price, qty: l.qty, image: firstImg[l.p.id] || null })))
+      orderIds.push(id); codes.push(c); total += d.total
     }
     const reference = 'KSP-' + crypto.randomBytes(8).toString('hex')
     await trx('payments').insert({
       id: crypto.randomUUID(), reference, kind: 'order', user_id: buyer.id, amount: total, status: 'pending',
       provider: config.mockPayments ? 'mock' : 'paystack', meta: JSON.stringify({ groupRef, orderIds }), created_at: now()
     })
-    return { reference, amount: total, orders: codes, orderIds }
+    return { reference, amount: total, processingFee: totalProcessingFee, orders: codes, orderIds }
   })
 }
 

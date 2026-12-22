@@ -28,6 +28,7 @@ export async function ensureSchema(db) {
     t.integer('price').notNullable(); t.integer('quantity').notNullable()
     t.text('category').notNullable(); t.text('condition').notNullable()
     t.text('delivery').notNullable().defaultTo('delivery'); t.text('delivery_location')
+    t.integer('delivery_fee').notNullable().defaultTo(0)
     t.text('status').notNullable().defaultTo('active') // active | removed
     t.integer('views').notNullable().defaultTo(0)
     ts(t, 'created_at'); ts(t, 'updated_at')
@@ -49,7 +50,9 @@ export async function ensureSchema(db) {
     t.text('seller_id').notNullable().references('id').inTable('users')
     // pending_payment | paid | shipped | delivered | confirmed | disputed | refunded | cancelled
     t.text('status').notNullable()
-    t.integer('subtotal').notNullable(); t.integer('delivery_fee').notNullable(); t.integer('total').notNullable()
+    t.integer('subtotal').notNullable(); t.integer('delivery_fee').notNullable()
+    t.integer('processing_fee').notNullable().defaultTo(0)
+    t.integer('total').notNullable()
     t.integer('commission').notNullable().defaultTo(0); t.integer('seller_payout').notNullable().defaultTo(0)
     t.text('delivery_method').notNullable(); t.text('address'); t.text('note')
     t.text('receipt_photo')
@@ -121,4 +124,11 @@ export async function ensureSchema(db) {
     t.increments('id'); t.text('admin_id').notNullable(); t.text('action').notNullable()
     t.text('target'); t.text('detail'); ts(t, 'created_at')
   })
+
+  // Safe column additions for existing databases.
+  const ensureColumn = async (table, col, fn) => {
+    if (!(await db.schema.hasColumn(table, col))) await db.schema.alterTable(table, fn)
+  }
+  await ensureColumn('products', 'delivery_fee', (t) => t.integer('delivery_fee').notNullable().defaultTo(0))
+  await ensureColumn('orders', 'processing_fee', (t) => t.integer('processing_fee').notNullable().defaultTo(0))
 }

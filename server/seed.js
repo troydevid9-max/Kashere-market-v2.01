@@ -6,6 +6,7 @@ import { config } from './config.js'
 import { createDb } from './db.js'
 import { ensureSchema } from './schema.js'
 import { addDays, now } from './lib/http.js'
+import { calcProcessingFee } from './lib/constants.js'
 
 export async function seed(db, { quiet = false } = {}) {
   await ensureSchema(db)
@@ -25,7 +26,7 @@ export async function seed(db, { quiet = false } = {}) {
   await db('users').insert(users)
   const [aisha, ibrahim, fatima, musa] = users
 
-  const P = (seller, title, price, category, condition, description, extra = {}) => ({ id: crypto.randomUUID(), seller_id: seller.id, title, description, price, quantity: extra.quantity ?? 5, category, condition, delivery: 'both', views: Math.floor(Math.random() * 60), created_at: addDays(now(), -Math.floor(Math.random() * 20)), updated_at: now() })
+  const P = (seller, title, price, category, condition, description, extra = {}) => ({ id: crypto.randomUUID(), seller_id: seller.id, title, description, price, quantity: extra.quantity ?? 5, category, condition, delivery: extra.delivery ?? 'both', delivery_fee: extra.deliveryFee ?? 1000, delivery_location: extra.deliveryLocation ?? 'Boys Hostel', views: Math.floor(Math.random() * 60), created_at: addDays(now(), -Math.floor(Math.random() * 20)), updated_at: now() })
   const products = [
     P(aisha, 'Nike Air Force 1 - White, UK 8', 28000, 'shoes-bags', 'like-new', 'Clean white Air Force 1, worn twice. Size 42 (UK 8). Original box and spare laces included.'),
     P(aisha, 'Calculus Textbook - Stewart 8th Edition', 8500, 'academic', 'good', 'Clean copy with light pencil notes in the first three chapters. Covers MTH101 and MTH102.'),
@@ -43,11 +44,11 @@ export async function seed(db, { quiet = false } = {}) {
 
   // A few finished sales so ratings and the dashboard have real numbers.
   const mkOrder = async (buyer, seller, product, status, daysAgo) => {
-    const id = crypto.randomUUID(), subtotal = product.price, fee = 1000, total = subtotal + fee
+    const id = crypto.randomUUID(), subtotal = product.price, fee = 1000, processingFee = calcProcessingFee(subtotal + fee), total = subtotal + fee + processingFee
     const commission = status === 'confirmed' ? Math.round((subtotal * config.commissionPercent) / 100) : 0
     const at = addDays(now(), -daysAgo)
-    await db('orders').insert({ id, code: 'KS-' + (100000 + Math.floor(Math.random() * 899999)), group_ref: crypto.randomUUID(), buyer_id: buyer.id, seller_id: seller.id, status, subtotal, delivery_fee: fee, total,
-      commission, seller_payout: status === 'confirmed' ? subtotal - commission + fee : 0, delivery_method: 'delivery', address: `${buyer.name} · ${buyer.phone} · Hostel B`, paid_at: at, confirmed_at: status === 'confirmed' ? at : null, created_at: at, updated_at: at })
+    await db('orders').insert({ id, code: 'KS-' + (100000 + Math.floor(Math.random() * 899999)), group_ref: crypto.randomUUID(), buyer_id: buyer.id, seller_id: seller.id, status, subtotal, delivery_fee: fee, processing_fee: processingFee, total,
+      commission, seller_payout: status === 'confirmed' ? subtotal - commission + fee : 0, delivery_method: 'delivery', address: `${buyer.name} · ${buyer.phone} · Boys Hostel`, paid_at: at, confirmed_at: status === 'confirmed' ? at : null, created_at: at, updated_at: at })
     await db('order_items').insert({ order_id: id, product_id: product.id, title: product.title, price: product.price, qty: 1 })
     return id
   }

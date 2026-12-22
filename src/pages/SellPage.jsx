@@ -8,7 +8,7 @@ import { Button } from '../components/ui/Button'
 import { useUser } from '../context/UserContext'
 import { useToast } from '../components/ui/Toast'
 import { categories } from '../data/categories'
-import { conditionOptions, deliveryLocations } from '../data/options'
+import { conditionOptions, deliveryLocationGroups, MAX_DELIVERY_FEE } from '../data/options'
 import { api } from '../api'
 import './Sell.css'
 
@@ -26,7 +26,7 @@ export function SellPage() {
   const { show } = useToast()
   const navigate = useNavigate()
   const [photos, setPhotos] = useState([])
-  const [f, setF] = useState({ title: '', description: '', category: '', condition: '', price: '', quantity: '1', delivery: 'delivery', location: '' })
+  const [f, setF] = useState({ title: '', description: '', category: '', condition: '', price: '', quantity: '1', delivery: 'delivery', deliveryFee: '0', location: '' })
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => { setF((s) => ({ ...s, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: undefined })) }
@@ -59,6 +59,10 @@ export function SellPage() {
     if (!Number.isFinite(price) || price < 100) er.price = 'Enter a price of ₦100 or more.'
     const qty = Number(f.quantity)
     if (!Number.isInteger(qty) || qty < 1) er.quantity = 'Enter a quantity of 1 or more.'
+    const deliveryFee = f.delivery === 'pickup' ? 0 : Number(f.deliveryFee === '' ? 0 : f.deliveryFee)
+    if (f.delivery !== 'pickup' && (!Number.isInteger(deliveryFee) || deliveryFee < 0 || deliveryFee > MAX_DELIVERY_FEE)) {
+      er.deliveryFee = `Enter a delivery fee between ₦0 and ₦${MAX_DELIVERY_FEE.toLocaleString('en-NG')}.`
+    }
     setErrors(er)
     if (Object.keys(er).length) {
       show('Please fix the highlighted fields.', 'error')
@@ -69,7 +73,7 @@ export function SellPage() {
     try {
       const form = new FormData()
       photos.forEach((p) => form.append('images', p.file))
-      Object.entries({ title: f.title.trim(), description: f.description.trim(), price, quantity: qty, category: f.category, condition: f.condition, delivery: f.delivery, deliveryLocation: f.location }).forEach(([k, v]) => { if (v !== '' && v !== undefined) form.append(k, v) })
+      Object.entries({ title: f.title.trim(), description: f.description.trim(), price, quantity: qty, category: f.category, condition: f.condition, delivery: f.delivery, deliveryFee, deliveryLocation: f.location }).forEach(([k, v]) => { if (v !== '' && v !== undefined) form.append(k, v) })
       const r = await api.upload('/api/products', form)
       show('Product published!')
       navigate(`/product/${r.product.id}`)
@@ -126,7 +130,7 @@ export function SellPage() {
               {DELIVERY.map((d) => {
                 const on = f.delivery === d.id
                 return (
-                  <button key={d.id} type="button" role="radio" aria-checked={on} className={`opt ${on ? 'is-on' : ''}`} onClick={() => setF((s) => ({ ...s, delivery: d.id }))}>
+                  <button key={d.id} type="button" role="radio" aria-checked={on} className={`opt ${on ? 'is-on' : ''}`} onClick={() => setF((s) => ({ ...s, delivery: d.id, ...(d.id === 'pickup' ? { deliveryFee: '0' } : {}) }))}>
                     {on && <span className="opt__tick"><Check size={12} strokeWidth={3.5} /></span>}
                     <d.icon size={22} />
                     <span><b>{d.label}</b><small>{d.note}</small></span>
@@ -134,9 +138,16 @@ export function SellPage() {
                 )
               })}
             </div>
+            {f.delivery !== 'pickup' && (
+              <Field label="Delivery Fee (₦)" icon={Naira} value={f.deliveryFee} onChange={set('deliveryFee')} inputMode="numeric" type="number" min="0" max={MAX_DELIVERY_FEE} placeholder="0" error={errors.deliveryFee} hint="₦0 = free delivery. Max ₦5,000. Charged once per order (highest fee if a buyer picks multiple items from you)." />
+            )}
             <Field as="select" label="Delivery Location" optional icon={MapPin} value={f.location} onChange={set('location')}>
               <option value="">Select delivery location</option>
-              {deliveryLocations.map((l) => <option key={l}>{l}</option>)}
+              {deliveryLocationGroups.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.options.map((l) => <option key={l} value={l}>{l}</option>)}
+                </optgroup>
+              ))}
             </Field>
           </section>
 
