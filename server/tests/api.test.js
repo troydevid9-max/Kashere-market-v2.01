@@ -7,7 +7,7 @@ import { runJobs } from '../jobs.js'
 import { addDays, now } from '../lib/http.js'
 import { calcProcessingFee } from '../lib/constants.js'
 
-const MUSA = 'FUK/ME/23/0056', AISHA = 'FUK/CS/21/0045', IBRAHIM = 'FUK/EE/22/0112', FATIMA = 'FUK/BS/21/0089', ZAINAB = 'FUK/CH/22/0078'
+const MUSA = 'musa.garba@fukashere.edu.ng', AISHA = 'aisha.mohammed@fukashere.edu.ng', IBRAHIM = 'ibrahim.yusuf@fukashere.edu.ng', FATIMA = 'fatima.abdullahi@fukashere.edu.ng', ZAINAB = 'zainab.aliyu@fukashere.edu.ng', ADMIN = 'admin@kashere-marketplace.com'
 const pickup = (productId, qty = 1) => ({ items: [{ productId, qty }], delivery: 'delivery', name: 'Test Buyer', phone: '08012345678', place: 'Boys Hostel' })
 
 let S
@@ -28,11 +28,11 @@ after(async () => { await S.close() })
 describe('auth and permissions', () => {
   test('signup validates, logs in, and exposes only safe fields publicly', async () => {
     const c = client(S.base)
-    assert.equal((await c.post('/api/auth/signup', { name: 'X', matric: 'bad' })).status, 400)
-    const ok = await c.post('/api/auth/signup', { name: 'New Student', matric: 'fuk/cs/2024/001', email: 'NEW@x.com', phone: '08011112222', password: 'longenough1' })
-    assert.equal(ok.status, 201); assert.equal(ok.data.user.matric, 'FUK/CS/2024/001'); assert.equal(ok.data.user.email, 'new@x.com')
+    assert.equal((await c.post('/api/auth/signup', { name: 'X', email: 'bad' })).status, 400)
+    const ok = await c.post('/api/auth/signup', { name: 'New Student', email: 'NEW@x.com', phone: '08011112222', password: 'longenough1' })
+    assert.equal(ok.status, 201); assert.equal(ok.data.user.email, 'new@x.com'); assert.equal(ok.data.user.matric, undefined)
     assert.equal((await c.get('/api/auth/me')).data.user.email, 'new@x.com')
-    assert.equal((await client(S.base).post('/api/auth/signup', { name: 'Dup', matric: 'FUK/CS/2024/001', email: 'other@x.com', phone: '08011112222', password: 'longenough1' })).status, 409)
+    assert.equal((await client(S.base).post('/api/auth/signup', { name: 'Dup', email: 'new@x.com', phone: '08011112222', password: 'longenough1' })).status, 409)
     const store = await client(S.base).get(`/api/stores/${ok.data.user.id}`)
     assert.ok(!JSON.stringify(store.data).includes('new@x.com'), 'store page must not leak email')
     assert.ok(!JSON.stringify(store.data).includes('08011112222'), 'store page must not leak phone')
@@ -91,7 +91,7 @@ describe('listings and uploads', () => {
 
 describe('escrow: happy path', () => {
   test('pay -> ship -> confirm with photo -> seller paid, commission taken, nothing lost', async () => {
-    const musa = await as(MUSA), aisha = await as(AISHA), admin = await as('ADMIN', 'Admin@12345')
+    const musa = await as(MUSA), aisha = await as(AISHA), admin = await as(ADMIN, 'Admin@12345')
     const pid = await productId(musa, 'Samsung 25W')
     const stock0 = await stock(pid), wallet0 = await wallet(aisha)
     const rev0 = (await admin.get('/api/admin/stats')).data.platformRevenue
@@ -220,7 +220,7 @@ describe('escrow: cancel, refund and disputes', () => {
     assert.equal((await S.db('orders').where({ code: co.data.orders[0] }).first()).status, 'cancelled', 'late payment must not revive a cancelled order')
   })
   test('dispute: money stays frozen; admin refund and admin release both settle correctly', async () => {
-    const musa = await as(MUSA), aisha = await as(AISHA), admin = await as('ADMIN', 'Admin@12345')
+    const musa = await as(MUSA), aisha = await as(AISHA), admin = await as(ADMIN, 'Admin@12345')
     const pid = await productId(musa, 'Backpack')
     const o1 = await buy(musa, pid), w0 = await wallet(aisha), m0 = await wallet(musa)
     assert.equal((await musa.post(`/api/orders/${o1.orderId}/complaint`, { type: 'damaged', description: 'short' })).status, 400)
@@ -256,33 +256,27 @@ describe('escrow: cancel, refund and disputes', () => {
 })
 
 describe('wallet', () => {
-  test('top-up, send, insufficient funds, validation', async () => {
-    const ibrahim = await as(IBRAHIM), aisha = await as(AISHA)
+  test('top-up, linked bank masking, escrowBalance, and P2P send disabled', async () => {
+    const ibrahim = await as(IBRAHIM)
     const t = await ibrahim.post('/api/wallet/topup', { amount: 5000 }); assert.equal(t.status, 201); assert.equal(t.data.mock, true)
     const b0 = await wallet(ibrahim); await ibrahim.post(`/api/payments/${t.data.reference}/mock-pay`); await ibrahim.post(`/api/payments/${t.data.reference}/mock-pay`)
     assert.equal(await wallet(ibrahim), b0 + 5000, 'top-up credited exactly once')
-    const a0 = await wallet(aisha)
-    assert.equal((await ibrahim.post('/api/wallet/send', { matric: AISHA, amount: 1000 })).status, 200)
-    assert.equal(await wallet(aisha), a0 + 1000); assert.equal(await wallet(ibrahim), b0 + 4000)
-    for (const bad of [{ matric: AISHA, amount: -5 }, { matric: AISHA, amount: 0 }, { matric: AISHA, amount: 1.5 }, { matric: 'nope', amount: 500 }, { matric: IBRAHIM, amount: 500 }])
-      assert.ok([400].includes((await ibrahim.post('/api/wallet/send', bad)).status), JSON.stringify(bad))
-    assert.equal((await ibrahim.post('/api/wallet/send', { matric: AISHA, amount: 900000 })).data.code, 'INSUFFICIENT')
-    assert.equal((await ibrahim.post('/api/wallet/send', { matric: 'FUK/XX/20/999', amount: 500 })).status, 404)
-  })
-  test('parallel sends can never overdraw a wallet', async () => {
-    const musa = await as(MUSA), aisha = await as(AISHA)
-    const m0 = await wallet(musa)
-    const t = await musa.post('/api/wallet/topup', { amount: 10000 }); await musa.post(`/api/payments/${t.data.reference}/mock-pay`)
-    const start = await wallet(musa); assert.equal(start, m0 + 10000)
-    const results = await Promise.all(Array.from({ length: 8 }, () => musa.post('/api/wallet/send', { matric: AISHA, amount: 3000 })))
-    const ok = results.filter((r) => r.status === 200).length
-    assert.ok(ok >= 1)
-    assert.ok((await wallet(musa)) >= 0, 'balance never negative')
-    assert.equal((await wallet(musa)) + ok * 3000, start, 'every successful send is fully accounted for')
-    void aisha
+    assert.equal((await ibrahim.post('/api/wallet/send', { amount: 500 })).status, 404, 'P2P send is disabled for launch')
+
+    assert.equal((await ibrahim.call('PUT', '/api/wallet/bank', { bankName: 'GTBank', accountNumber: '123', accountName: 'Ibrahim Yusuf' })).status, 400)
+    const linked = await ibrahim.call('PUT', '/api/wallet/bank', { bankName: 'GTBank', accountNumber: '0123454027', accountName: 'Ibrahim Yusuf' })
+    assert.equal(linked.status, 200)
+    assert.equal(linked.data.linkedBank.bankName, 'GTBank')
+    assert.equal(linked.data.linkedBank.accountNumberLast4, '4027')
+
+    const info = (await ibrahim.get('/api/wallet')).data
+    assert.equal(typeof info.escrowBalance, 'number')
+    assert.equal(typeof info.pendingEscrow, 'number')
+    assert.equal(info.linkedBank.accountNumberLast4, '4027')
+    assert.ok(!JSON.stringify(info).includes('0123454027'), 'full bank account number must never be returned')
   })
   test('withdrawals hold funds; admin can pay or reject (reject returns the money)', async () => {
-    const aisha = await as(AISHA), admin = await as('ADMIN', 'Admin@12345')
+    const aisha = await as(AISHA), admin = await as(ADMIN, 'Admin@12345')
     const body = { amount: 5000, bankName: 'GTBank', accountNumber: '0123456789', accountName: 'Aisha Mohammed' }
     assert.equal((await aisha.post('/api/wallet/withdraw', { ...body, amount: 500 })).status, 400, 'below minimum')
     assert.equal((await aisha.post('/api/wallet/withdraw', { ...body, accountNumber: '123' })).status, 400)
@@ -294,6 +288,18 @@ describe('wallet', () => {
     const r2 = await aisha.post('/api/wallet/withdraw', body); await admin.post(`/api/admin/withdrawals/${r2.data.withdrawalId}/decision`, { pay: true })
     assert.equal(await wallet(aisha), w0 - 5000)
     assert.ok((await aisha.get('/api/wallet/withdrawals')).data.items[0].accountNumber.startsWith('******'))
+  })
+  test('parallel withdrawals can never overdraw a wallet', async () => {
+    const musa = await as(MUSA)
+    const m0 = await wallet(musa)
+    const t = await musa.post('/api/wallet/topup', { amount: 10000 }); await musa.post(`/api/payments/${t.data.reference}/mock-pay`)
+    const start = await wallet(musa); assert.equal(start, m0 + 10000)
+    const body = { amount: 3000, bankName: 'GTBank', accountNumber: '0123456789', accountName: 'Musa Garba' }
+    const results = await Promise.all(Array.from({ length: 8 }, () => musa.post('/api/wallet/withdraw', body)))
+    const ok = results.filter((r) => r.status === 201).length
+    assert.ok(ok >= 1)
+    assert.ok((await wallet(musa)) >= 0, 'balance never negative')
+    assert.equal((await wallet(musa)) + ok * 3000, start, 'every successful withdrawal is fully accounted for')
   })
   test('ledger always sums to the balance', async () => {
     const rows = await S.db('users').whereNot({ is_admin: 1 }).select('id', 'name', 'wallet_balance')
@@ -329,12 +335,12 @@ describe('payments from Paystack', () => {
 
 describe('verification, vendor badge, notifications, messages', () => {
   test('student ID flow: upload -> admin queue -> private photo -> approve -> can sell', async () => {
-    const z = await as(ZAINAB), admin = await as('ADMIN', 'Admin@12345'), musa = await as(MUSA)
+    const z = await as(ZAINAB), admin = await as(ADMIN, 'Admin@12345'), musa = await as(MUSA)
     assert.equal((await z.upload('/api/me/verification', new FormData())).status, 400)
     const f = new FormData(); f.append('idPhoto', image(), 'id.png')
     assert.equal((await z.upload('/api/me/verification', f)).status, 201)
     assert.equal((await z.get('/api/auth/me')).data.user.verificationStatus, 'pending')
-    const q = await admin.get('/api/admin/verifications'); const row = q.data.items.find((x) => x.matric === ZAINAB); assert.ok(row)
+    const q = await admin.get('/api/admin/verifications'); const row = q.data.items.find((x) => x.email === ZAINAB); assert.ok(row)
     assert.equal((await admin.get(`/api/admin/verifications/${row.id}/photo`)).res.status, 200)
     assert.equal((await musa.get(`/api/admin/verifications/${row.id}/photo`)).status, 403, 'ID photos are admin-only')
     assert.equal((await client(S.base).get(`/api/admin/verifications/${row.id}/photo`)).status, 401)
@@ -372,7 +378,7 @@ describe('verification, vendor badge, notifications, messages', () => {
     await aisha.post('/api/notifications/read', {}); assert.equal((await aisha.get('/api/notifications/count')).data.unread, 0)
   })
   test('admin can ban users; banned users are locked out', async () => {
-    const admin = await as('ADMIN', 'Admin@12345'), mus = await as(MUSA)
+    const admin = await as(ADMIN, 'Admin@12345'), mus = await as(MUSA)
     const id = (await mus.get('/api/auth/me')).data.user.id
     await admin.post(`/api/admin/users/${id}/ban`, { banned: true })
     assert.equal((await mus.get('/api/auth/me')).data.user, null, 'existing session stops working')

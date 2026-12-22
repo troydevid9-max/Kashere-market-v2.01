@@ -40,7 +40,7 @@
 .co__info { font-size: 13px; color: var(--muted); line-height: 1.6; }
 .co__nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
 .co__nav .btn { height: 54px; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; font-weight: 800; border-radius: 16px; }
-.co__cart { background: #ececec; border-radius: 24px; padding: 22px; position: sticky; top: 90px; }
+.co__cart { background: var(--surface-2); border-radius: 24px; padding: 22px; position: sticky; top: 90px; }
 .co__cart h2 { margin-bottom: 14px; }
 .co__item { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #dcdcdc; }
 .co__item:first-of-type { padding-top: 0; }
@@ -63,7 +63,7 @@
 /* ---------- Thank you ---------- */
 .ty { padding: 40px 0 24px; text-align: center; }
 .ty h1 { font-size: clamp(30px, 5.5vw, 52px); font-weight: 800; letter-spacing: -0.035em; text-transform: uppercase; line-height: 1.05; max-width: 780px; margin: 0 auto; }
-.ty__band { background: #ececec; border-radius: 28px; margin: 36px auto 0; max-width: 980px; padding: 34px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.ty__band { background: var(--surface-2); border-radius: 28px; margin: 36px auto 0; max-width: 980px; padding: 34px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .ty__band p { max-width: 460px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .ty__imgs { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 .ty__imgs .thumb { width: 84px; height: 104px; border-radius: 12px; border: 0; }

@@ -13,15 +13,15 @@ export async function seed(db, { quiet = false } = {}) {
   if (await db('users').first()) { if (!quiet) console.log('Database already has users. Seed skipped.'); return false }
   const pw = await bcrypt.hash('password123', 10)
   const adminPw = await bcrypt.hash('Admin@12345', 10)
-  const U = (name, matric, email, extra = {}) => ({ id: crypto.randomUUID(), is_admin: 0, account_type: 'student', launch_offer_used: 0, wallet_balance: 0, banned: 0, vendor_expires_at: null, boost_until: null, business_name: null, name, matric, email, phone: '0801234' + String(Math.floor(1000 + Math.random() * 8999)), password_hash: pw, verification_status: 'approved', created_at: addDays(now(), -60), ...extra })
+  const U = (name, email, extra = {}) => ({ id: crypto.randomUUID(), is_admin: 0, account_type: 'student', launch_offer_used: 0, wallet_balance: 0, banned: 0, vendor_expires_at: null, boost_until: null, business_name: null, name, email, phone: '0801234' + String(Math.floor(1000 + Math.random() * 8999)), password_hash: pw, verification_status: 'approved', created_at: addDays(now(), -60), ...extra })
   const exp = addDays(now(), 64)
   const users = [
-    U('Aisha Mohammed', 'FUK/CS/21/0045', 'aisha.mohammed@fukashere.edu.ng', { account_type: 'vendor', business_name: "Aisha's Corner", vendor_expires_at: exp, launch_offer_used: 1, boost_until: addDays(now(), 20), wallet_balance: 23980 }),
-    U('Ibrahim Yusuf', 'FUK/EE/22/0112', 'ibrahim.yusuf@fukashere.edu.ng', { wallet_balance: 5000 }),
-    U('Fatima Abdullahi', 'FUK/BS/21/0089', 'fatima.abdullahi@fukashere.edu.ng', { account_type: 'vendor', business_name: 'Fatima Fashion', vendor_expires_at: exp }),
-    U('Musa Garba', 'FUK/ME/23/0056', 'musa.garba@fukashere.edu.ng'),
-    U('Zainab Aliyu', 'FUK/CH/22/0078', 'zainab.aliyu@fukashere.edu.ng', { verification_status: 'none' }),
-    { ...U('Admin User', 'ADMIN', 'admin@kashere-marketplace.com'), password_hash: adminPw, is_admin: 1 }
+    U('Aisha Mohammed', 'aisha.mohammed@fukashere.edu.ng', { account_type: 'vendor', business_name: "Aisha's Corner", vendor_expires_at: exp, launch_offer_used: 1, boost_until: addDays(now(), 20), wallet_balance: 23980 }),
+    U('Ibrahim Yusuf', 'ibrahim.yusuf@fukashere.edu.ng', { wallet_balance: 5000 }),
+    U('Fatima Abdullahi', 'fatima.abdullahi@fukashere.edu.ng', { account_type: 'vendor', business_name: 'Fatima Fashion', vendor_expires_at: exp }),
+    U('Musa Garba', 'musa.garba@fukashere.edu.ng'),
+    U('Zainab Aliyu', 'zainab.aliyu@fukashere.edu.ng', { verification_status: 'none' }),
+    { ...U('Admin User', 'admin@kashere-marketplace.com'), password_hash: adminPw, is_admin: 1 }
   ]
   await db('users').insert(users)
   const [aisha, ibrahim, fatima, musa] = users
@@ -59,9 +59,9 @@ export async function seed(db, { quiet = false } = {}) {
   }
   await mkOrder(musa, aisha, products[0], 'paid', 1)
   await mkOrder(ibrahim, aisha, products[2], 'shipped', 2)
-  await db('notifications').insert([{ user_id: aisha.id, title: 'Welcome to KASMART', body: 'Your vendor badge is active.', link: '/dashboard', created_at: now() }])
+  await db('notifications').insert([{ user_id: aisha.id, title: 'Welcome to Kashmart', body: 'Your vendor badge is active.', link: '/dashboard', created_at: now() }])
 
-  if (!quiet) console.log(`Seeded demo data.\n  Student/vendor login: FUK/CS/21/0045  /  password123\n  Admin login:          ADMIN           /  Admin@12345`)
+  if (!quiet) console.log(`Seeded demo data.\n  Student/vendor login: aisha.mohammed@fukashere.edu.ng  /  password123\n  Admin login:          admin@kashere-marketplace.com    /  Admin@12345`)
   return true
 }
 

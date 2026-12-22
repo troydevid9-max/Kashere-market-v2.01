@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { LogoMark } from './Logo'
 
-/** Green header band used by Add Product, Checkout and Wallet. `brand` swaps the title for the KASMART logo lockup (Add Product design). */
+/** Header band used by Add Product, Checkout and Wallet. `brand` swaps the title for the Kashmart logo lockup (Add Product design). */
 export function PageHeader({ title, subtitle, brand, end, fallback = '/' }) {
   const navigate = useNavigate()
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate(fallback))
@@ -14,7 +14,7 @@ export function PageHeader({ title, subtitle, brand, end, fallback = '/' }) {
           <div className="row" style={{ gap: 12 }}>
             <LogoMark size={40} />
             <div>
-              <h1>KASMART</h1>
+              <h1>Kashmart</h1>
               <p>Student Marketplace</p>
             </div>
           </div>

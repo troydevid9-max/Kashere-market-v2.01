@@ -7,7 +7,7 @@ export async function ensureSchema(db) {
     t.text('id').primary()
     t.text('name').notNullable()
     t.text('email').notNullable().unique()
-    t.text('matric').notNullable().unique()
+    t.text('matric')
     t.text('phone')
     t.text('password_hash').notNullable()
     t.integer('is_admin').notNullable().defaultTo(0)
@@ -131,4 +131,11 @@ export async function ensureSchema(db) {
   }
   await ensureColumn('products', 'delivery_fee', (t) => t.integer('delivery_fee').notNullable().defaultTo(0))
   await ensureColumn('orders', 'processing_fee', (t) => t.integer('processing_fee').notNullable().defaultTo(0))
+  await ensureColumn('users', 'bank_name', (t) => t.text('bank_name'))
+  await ensureColumn('users', 'bank_account_number', (t) => t.text('bank_account_number'))
+  await ensureColumn('users', 'bank_account_name', (t) => t.text('bank_account_name'))
+  // Keep legacy matric column nullable on existing Postgres databases so signups without matric succeed.
+  if (db.client.config.client === 'pg') {
+    await db.raw('ALTER TABLE users ALTER COLUMN matric DROP NOT NULL').catch(() => {})
+  }
 }

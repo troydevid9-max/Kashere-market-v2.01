@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'KASMART',
-        short_name: 'KASMART',
+        name: 'Kashmart',
+        short_name: 'Kashmart',
         description: 'Trusted student-to-student marketplace for Federal University of Kashere',
         start_url: '/',
         scope: '/',

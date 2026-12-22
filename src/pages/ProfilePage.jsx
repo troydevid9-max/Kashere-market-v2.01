@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { BadgeCheck, LayoutDashboard, Wallet, Lock, Plus, ShieldCheck, GraduationCap, Package, Heart, Store } from 'lucide-react'
+import { BadgeCheck, LayoutDashboard, Wallet, Lock, Plus, ShieldCheck, GraduationCap, Package, Heart, Store, Sun, Moon } from 'lucide-react'
 import { Avatar } from '../components/ui/Avatar'
 import { ProductImage } from '../components/ui/ProductImage'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { Async } from '../components/ui/State'
 import { useUser } from '../context/UserContext'
+import { useTheme } from '../context/ThemeContext'
 import { useToast } from '../components/ui/Toast'
 import { useApi } from '../hooks/useApi'
 import { api } from '../api'
@@ -36,6 +37,7 @@ function OrderRows({ role }) {
 
 export function ProfilePage() {
   const { currentUser, refresh } = useUser()
+  const { isDark, toggleTheme } = useTheme()
   const { show } = useToast()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -61,7 +63,7 @@ export function ProfilePage() {
         <Avatar name={currentUser.name} size={72} verified={currentUser.isVendor} />
         <div>
           <h1>{currentUser.name}</h1>
-          <p className="phead__id">{currentUser.matric}</p>
+          <p className="phead__id">{currentUser.email}</p>
           <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
             {status === 'approved' ? <span className="badge"><GraduationCap size={14} /> Verified student</span> : <span className="badge badge--warn">{status === 'pending' ? 'Verification pending' : 'Not verified'}</span>}
             {currentUser.isVendor && <span className="badge badge--solid"><BadgeCheck size={14} /> Verified vendor</span>}
@@ -81,6 +83,9 @@ export function ProfilePage() {
         <Link to={`/store/${currentUser.id}`} className="btn btn--secondary btn--sm"><Store size={16} /> My store page</Link>
         {(currentUser.isVendor || currentUser.accountType === 'vendor') && <Link to="/dashboard" className="btn btn--secondary btn--sm"><LayoutDashboard size={16} /> Vendor dashboard</Link>}
         <Link to="/sell" className="btn btn--primary btn--sm"><Plus size={16} /> Add product</Link>
+        <Button variant="secondary" size="sm" onClick={toggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {isDark ? <Sun size={16} /> : <Moon size={16} />} {isDark ? 'Light mode' : 'Dark mode'}
+        </Button>
       </div>
 
       <div className="tabs" role="tablist">

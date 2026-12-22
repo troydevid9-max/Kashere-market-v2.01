@@ -27,9 +27,9 @@ export function DashShell({ nav, children, role = 'Seller', placeholder = 'Searc
     <div className="dash">
       <aside className={`dash__side ${open ? 'is-open' : ''}`}>
         <div className="dash__brand">
-          <Link to="/" className="row" style={{ gap: 10, color: '#fff' }} aria-label="KASMART home">
+          <Link to="/" className="row" style={{ gap: 10, color: '#fff' }} aria-label="Kashmart home">
             <LogoMark size={40} />
-            <span style={{ lineHeight: 1.1 }}><b style={{ fontSize: 19 }}>KASMART</b><br /><small style={{ opacity: 0.7 }}>Student Marketplace</small></span>
+            <span style={{ lineHeight: 1.1 }}><b style={{ fontSize: 19 }}>Kashmart</b><br /><small style={{ opacity: 0.7 }}>Student Marketplace</small></span>
           </Link>
           <button className="dash__close" onClick={() => setOpen(false)} aria-label="Close menu"><X size={20} /></button>
         </div>

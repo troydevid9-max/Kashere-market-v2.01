@@ -28,8 +28,8 @@ export default function adminRoutes(db) {
 
   r.get('/users', validate(z.object({ q: z.string().max(60).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }), 'query'), asyncH(async (req, res) => {
     const q = db('users').orderBy('created_at', 'desc').limit(req.valid.limit)
-    if (req.valid.q) { const like = `%${req.valid.q.toLowerCase()}%`; q.where((b) => b.whereRaw('lower(name) like ?', [like]).orWhereRaw('lower(email) like ?', [like]).orWhereRaw('lower(matric) like ?', [like])) }
-    res.json({ items: (await q).map((u) => ({ id: u.id, name: u.name, email: u.email, matric: u.matric, phone: u.phone, isAdmin: !!u.is_admin, isVendor: isVendorActive(u), verificationStatus: u.verification_status, banned: !!u.banned, walletBalance: u.wallet_balance, createdAt: u.created_at })) })
+    if (req.valid.q) { const like = `%${req.valid.q.toLowerCase()}%`; q.where((b) => b.whereRaw('lower(name) like ?', [like]).orWhereRaw('lower(email) like ?', [like])) }
+    res.json({ items: (await q).map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, isAdmin: !!u.is_admin, isVendor: isVendorActive(u), verificationStatus: u.verification_status, banned: !!u.banned, walletBalance: u.wallet_balance, createdAt: u.created_at })) })
   }))
   r.post('/users/:id/ban', validate(z.object({ banned: z.boolean() })), asyncH(async (req, res) => {
     const u = await db('users').where({ id: req.params.id }).first()
@@ -43,7 +43,7 @@ export default function adminRoutes(db) {
   // ---- student verification queue ----
   r.get('/verifications', validate(z.object({ status: z.enum(['pending', 'approved', 'rejected']).default('pending') }), 'query'), asyncH(async (req, res) => {
     const rows = await db('users').where({ verification_status: req.valid.status }).whereNotNull('id_photo').orderBy('created_at', 'asc').limit(100)
-    res.json({ items: rows.map((u) => ({ id: u.id, name: u.name, matric: u.matric, email: u.email, status: u.verification_status, note: u.verification_note, createdAt: u.created_at })) })
+    res.json({ items: rows.map((u) => ({ id: u.id, name: u.name, email: u.email, status: u.verification_status, note: u.verification_note, createdAt: u.created_at })) })
   }))
   r.get('/verifications/:id/photo', asyncH(async (req, res) => {
     const u = await db('users').where({ id: req.params.id }).first()
@@ -57,7 +57,7 @@ export default function adminRoutes(db) {
       verification_note: d.approve ? null : d.note || 'ID could not be verified.'
     })
     if (!n) throw new AppError(409, 'No pending request for this student.', 'STATE')
-    await notify(db, req.params.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on KASMART.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
+    await notify(db, req.params.id, d.approve ? 'You are verified' : 'Verification declined', d.approve ? 'You can now buy and sell on Kashmart.' : d.note || 'Please upload a clearer photo of your student ID.', '/verify')
     await log(req.user.id, d.approve ? 'verify_approve' : 'verify_reject', req.params.id, d.note)
     res.json({ ok: true })
   }))
@@ -91,8 +91,8 @@ export default function adminRoutes(db) {
   // ---- withdrawals ----
   r.get('/withdrawals', asyncH(async (_req, res) => {
     const rows = await db('withdrawals as w').join('users as u', 'u.id', 'w.user_id').orderByRaw("case when w.status = 'pending' then 0 else 1 end").orderBy('w.created_at', 'desc').limit(100)
-      .select('w.*', 'u.name as userName', 'u.matric')
-    res.json({ items: rows.map((w) => ({ id: w.id, amount: w.amount, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, status: w.status, note: w.note, userName: w.userName, matric: w.matric, createdAt: w.created_at })) })
+      .select('w.*', 'u.name as userName')
+    res.json({ items: rows.map((w) => ({ id: w.id, amount: w.amount, bankName: w.bank_name, accountNumber: w.account_number, accountName: w.account_name, status: w.status, note: w.note, userName: w.userName, createdAt: w.created_at })) })
   }))
   r.post('/withdrawals/:id/decision', validate(z.object({ pay: z.boolean(), note: z.string().trim().max(200).optional() })), asyncH(async (req, res) => {
     await db.transaction(async (trx) => {
@@ -108,7 +108,7 @@ export default function adminRoutes(db) {
 
   r.get('/vendors', asyncH(async (_req, res) => {
     const rows = await db('users').where('account_type', 'vendor').orderBy('created_at', 'desc').limit(100)
-    res.json({ items: rows.map((u) => ({ id: u.id, name: u.name, businessName: u.business_name, matric: u.matric, active: isVendorActive(u), expiresAt: u.vendor_expires_at })) })
+    res.json({ items: rows.map((u) => ({ id: u.id, name: u.name, businessName: u.business_name, active: isVendorActive(u), expiresAt: u.vendor_expires_at })) })
   }))
   return r
 }

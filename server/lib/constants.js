@@ -43,5 +43,4 @@ export function calcProcessingFee(amount) {
 }
 
 export const COMPLAINT_TYPES = ['not-delivered', 'wrong-item', 'damaged', 'not-as-described', 'other']
-export const MATRIC_RE = /^FUK\/[A-Z]{2,4}\/\d{2,4}\/\d{3,4}$/i
 export const PHONE_RE = /^0[789][01]\d{8}$/

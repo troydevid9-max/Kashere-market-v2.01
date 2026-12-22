@@ -170,7 +170,7 @@ export function CheckoutPage() {
               </section>
               <section className="co__sec">
                 <div className="cap">Pay with Paystack</div>
-                <p className="co__info">You&apos;ll pay on Paystack&apos;s secure page using a <b>card</b>, <b>bank transfer</b> or <b>USSD</b>. KASMART never sees or stores your card details.</p>
+                <p className="co__info">You&apos;ll pay on Paystack&apos;s secure page using a <b>card</b>, <b>bank transfer</b> or <b>USSD</b>. Kashmart never sees or stores your card details.</p>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <span className="badge badge--gray"><CreditCard size={13} /> Card</span><span className="badge badge--gray"><Building2 size={13} /> Bank transfer</span><span className="badge badge--gray"><Smartphone size={13} /> USSD</span>
                 </div>

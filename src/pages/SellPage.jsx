@@ -39,7 +39,7 @@ export function SellPage() {
           <div className="empty card" style={{ background: '#fff' }}>
             <Lock size={36} />
             <h3>Log in to list an item</h3>
-            <p>Only verified FUKASHERE students can sell on KASMART.</p>
+            <p>Only verified FUKASHERE students can sell on Kashmart.</p>
             <Link to="/login" className="btn btn--primary">Log in</Link>
           </div>
         </div></div>

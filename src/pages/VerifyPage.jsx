@@ -39,7 +39,7 @@ export function VerifyPage() {
   return (
     <div className="container verify">
       <h1>Verify your student status</h1>
-      <p className="muted">KASMART is only for FUKASHERE students. This keeps scammers out and protects everyone&apos;s money.</p>
+      <p className="muted">Kashmart is only for FUKASHERE students. This keeps scammers out and protects everyone&apos;s money.</p>
 
       {status === 'approved' && (
         <section className="card card--pad verify__state"><BadgeCheck size={40} /><h2>You&apos;re verified</h2><p className="muted">You can buy, sell and use your wallet.</p><Button onClick={() => navigate('/sell')}>Add a product</Button></section>
@@ -52,7 +52,7 @@ export function VerifyPage() {
           {status === 'rejected' && <div className="panel-tint" role="alert"><XCircle size={20} />Your last upload was declined{currentUser.verificationNote ? `: ${currentUser.verificationNote}` : '.'} Please upload a clearer photo.</div>}
           <ol className="verify__tips">
             <li>Take a clear photo of your <b>student ID card</b> or admission/registration slip.</li>
-            <li>Your name and matric number (<b>{currentUser.matric}</b>) must be readable.</li>
+            <li>Your full name on the ID must be readable and match your account.</li>
             <li>Only admins can see this photo. It is never shown to other users.</li>
           </ol>
           <label className="upl">

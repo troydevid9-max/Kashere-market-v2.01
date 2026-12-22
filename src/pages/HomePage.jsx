@@ -24,7 +24,7 @@ export function HomePage() {
       <section className="hero" aria-labelledby="hero-title">
         <div>
           <h1 id="hero-title">Pay safely. Get what you ordered.</h1>
-          <p className="lead">KASMART holds your money in escrow until you confirm the item arrived. No more paying a stranger on WhatsApp and hoping.</p>
+          <p className="lead">Kashmart holds your money in escrow until you confirm the item arrived. No more paying a stranger on WhatsApp and hoping.</p>
           <div className="hero__cta">
             <Link to="/browse" className="btn btn--light btn--lg">Browse items</Link>
             <Link to="/sell" className="btn btn--ghost btn--lg">Start selling</Link>
@@ -33,7 +33,7 @@ export function HomePage() {
         <div className="hero__panel">
           <h2><ShieldCheck size={18} /> How escrow protects you</h2>
           <ol className="flow">
-            <li><span className="flow__ico"><Wallet size={19} /></span><div><b>You pay KASMART</b><span>Not the seller directly</span></div></li>
+            <li><span className="flow__ico"><Wallet size={19} /></span><div><b>You pay Kashmart</b><span>Not the seller directly</span></div></li>
             <li><span className="flow__ico"><Hourglass size={19} /></span><div><b>Money is held safely</b><span>The seller delivers your item</span></div></li>
             <li><span className="flow__ico"><Camera size={19} /></span><div><b>You confirm with a photo</b><span>Show it arrived as described</span></div></li>
             <li><span className="flow__ico"><Check size={19} /></span><div><b>Seller gets paid</b><span>Only after your confirmation</span></div></li>
@@ -41,7 +41,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="trust" aria-label="Why KASMART">
+      <section className="trust" aria-label="Why Kashmart">
         {TRUST.map(({ I, t, s }) => <div className="trust__i" key={t}><I size={24} /><div><b>{t}</b><small>{s}</small></div></div>)}
       </section>
 
