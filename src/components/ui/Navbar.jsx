@@ -1,16 +1,18 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Search, ShoppingCart, MessageSquare, Bell, User, LayoutDashboard, Wallet, LogOut, Shield, Star, Package, Heart, BadgeCheck } from 'lucide-react'
+import { Search, ShoppingCart, MessageSquare, Bell, User, LayoutDashboard, Wallet, LogOut, Shield, Star, Package, Heart, BadgeCheck, Sun, Moon } from 'lucide-react'
 import { Logo } from './Logo'
 import { Avatar } from './Avatar'
 import { useUser } from '../../context/UserContext'
 import { useCart } from '../../context/CartContext'
 import { useLive } from '../../context/LiveContext'
+import { useTheme } from '../../context/ThemeContext'
 
 export function Navbar({ desktopOnly = false }) {
   const { currentUser, logout } = useUser()
   const { itemCount } = useCart()
   const { unreadMessages, unreadNotifications } = useLive()
+  const { isDark, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [menu, setMenu] = useState(false)
   const [q, setQ] = useState('')
@@ -47,6 +49,9 @@ export function Navbar({ desktopOnly = false }) {
           </form>
           <div className="nav__icons">
             <Link to="/browse" className="iconbtn nav__mobile-search" aria-label="Search"><Search size={21} /></Link>
+            <button type="button" className="iconbtn" onClick={toggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} title={isDark ? 'Light mode' : 'Dark mode'}>
+              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
             {currentUser && (
               <Link to="/notifications" className="iconbtn" aria-label={`Notifications, ${unreadNotifications} unread`}>
                 <Bell size={21} />{unreadNotifications > 0 && <span className="iconbtn__n">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
@@ -72,6 +77,7 @@ export function Navbar({ desktopOnly = false }) {
                     <Link to="/wallet"><Wallet size={17} /> Wallet</Link>
                     {!currentUser.isVerified && <Link to="/verify"><BadgeCheck size={17} /> Verify student ID</Link>}
                     <Link to="/reviews"><Star size={17} /> Reviews &amp; complaints</Link>
+                    <button type="button" onClick={toggleTheme}>{isDark ? <Sun size={17} /> : <Moon size={17} />} {isDark ? 'Light mode' : 'Dark mode'}</button>
                     {currentUser.isAdmin && <Link to="/admin"><Shield size={17} /> Admin</Link>}
                     <hr />
                     <button onClick={async () => { await logout(); navigate('/login') }}><LogOut size={17} /> Log out</button>

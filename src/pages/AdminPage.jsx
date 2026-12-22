@@ -19,7 +19,7 @@ const TITLES = { overview: 'Overview', verifications: 'Student IDs', users: 'Use
 function Overview() {
   const q = useApi('/api/admin/stats', { interval: 30000 })
   return <Async q={q}>{(s) => (
-    <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+    <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
       {[['Total users', s.users, `+${s.newUsersThisMonth} this month`], ['Verified students', s.verifiedUsers, `${s.pendingVerifications} waiting`], ['Active listings', s.activeListings], ['Completed orders', s.completedOrders],
         ['Escrow held', naira(s.escrowHeld)], ['Platform revenue', naira(s.platformRevenue), 'Commission earned'], ['Active vendors', s.activeVendors], ['Open disputes', s.openDisputes], ['Pending withdrawals', s.pendingWithdrawals]].map(([l, v, sub]) => (
         <div className="dcard stat" key={l}><div><small>{l}</small><strong>{v}</strong>{sub && <span>{sub}</span>}</div></div>
@@ -40,13 +40,13 @@ function Verifications() {
     <>
       <Async q={q}>{(d) => (d.items.length === 0 ? <div className="empty dcard"><IdCard size={36} /><h3>No pending requests</h3></div> : (
         <div className="dtable tablewrap"><table className="table">
-          <thead><tr><th>Student</th><th>Matric</th><th>Submitted</th><th><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{d.items.map((v) => <tr key={v.id}><td><b>{v.name}</b><br /><small className="muted">{v.email}</small></td><td>{v.matric}</td><td className="muted">{timeAgo(v.createdAt)}</td><td><Button size="sm" onClick={() => setView(v)}>Review ID</Button></td></tr>)}</tbody>
+          <thead><tr><th>Student</th><th>Submitted</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{d.items.map((v) => <tr key={v.id}><td><b>{v.name}</b><br /><small className="muted">{v.email}</small></td><td className="muted">{timeAgo(v.createdAt)}</td><td><Button size="sm" onClick={() => setView(v)}>Review ID</Button></td></tr>)}</tbody>
         </table></div>
       ))}</Async>
-      <Modal open={!!view} onClose={() => setView(null)} title={view ? `${view.name} · ${view.matric}` : ''}>
+      <Modal open={!!view} onClose={() => setView(null)} title={view ? view.name : ''}>
         {view && <>
-          <p className="muted" style={{ fontSize: 13.5, marginBottom: 10 }}>Check that the name and matric number on the ID match the account.</p>
+          <p className="muted" style={{ fontSize: 13.5, marginBottom: 10 }}>Check that the name on the ID matches the account.</p>
           <img src={`/api/admin/verifications/${view.id}/photo`} alt={`Student ID submitted by ${view.name}`} style={{ width: '100%', maxHeight: 340, objectFit: 'contain', borderRadius: 16, background: '#ececec', marginBottom: 12 }} />
           <Field label="Note (shown to the student if declined)" optional value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
           <div className="row" style={{ gap: 10, marginTop: 14 }}><Button variant="secondary" block onClick={() => decide(false)}><X size={16} /> Decline</Button><Button block onClick={() => decide(true)}><Check size={16} /> Approve</Button></div>
@@ -63,12 +63,12 @@ function UsersTab() {
   const ban = async (u) => { try { await api.post(`/api/admin/users/${u.id}/ban`, { banned: !u.banned }); show(u.banned ? 'User restored.' : 'User banned.'); q.reload() } catch (e) { show(e.message, 'error') } }
   return (
     <>
-      <label className="field__box" style={{ maxWidth: 360, marginBottom: 14 }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, email or matric" aria-label="Search users" /></label>
+      <label className="field__box" style={{ width: '100%', maxWidth: 360, marginBottom: 14 }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name or email" aria-label="Search users" /></label>
       <Async q={q}>{(d) => (
         <div className="dtable tablewrap"><table className="table">
-          <thead><tr><th>Name</th><th>Matric</th><th>Status</th><th>Role</th><th>Wallet</th><th>Joined</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Name</th><th>Status</th><th>Role</th><th>Wallet</th><th>Joined</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{d.items.map((u) => (
-            <tr key={u.id}><td><b>{u.name}</b><br /><small className="muted">{u.email}</small></td><td>{u.matric}</td>
+            <tr key={u.id}><td><b>{u.name}</b><br /><small className="muted">{u.email}</small></td>
               <td><span className={`badge ${u.verificationStatus === 'approved' ? '' : 'badge--gray'}`}>{u.banned ? 'Banned' : u.verificationStatus === 'approved' ? 'Verified' : u.verificationStatus}</span></td>
               <td>{u.isAdmin ? 'Admin' : u.isVendor ? 'Vendor' : 'Student'}</td><td>{naira(u.walletBalance)}</td><td className="muted">{fmtDate(u.createdAt)}</td>
               <td>{!u.isAdmin && <Button variant="ghost" size="sm" onClick={() => ban(u)} aria-label={u.banned ? `Restore ${u.name}` : `Ban ${u.name}`}><Ban size={16} /></Button>}</td></tr>
@@ -143,7 +143,7 @@ function Withdrawals() {
     <div className="dtable tablewrap"><table className="table">
       <thead><tr><th>Student</th><th>Amount</th><th>Pay to</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{d.items.map((w) => (
-        <tr key={w.id}><td><b>{w.userName}</b><br /><small className="muted">{w.matric} · {timeAgo(w.createdAt)}</small></td><td><b>{naira(w.amount)}</b></td>
+        <tr key={w.id}><td><b>{w.userName}</b><br /><small className="muted">{timeAgo(w.createdAt)}</small></td><td><b>{naira(w.amount)}</b></td>
           <td>{w.bankName}<br /><small className="muted">{w.accountNumber} · {w.accountName}</small></td>
           <td><span className={`badge ${w.status === 'pending' ? 'badge--warn' : w.status === 'paid' ? '' : 'badge--gray'}`}>{w.status}</span></td>
           <td>{w.status === 'pending' && <div className="row" style={{ gap: 6 }}><Button size="sm" onClick={() => decide(w, true)}>Mark paid</Button><Button size="sm" variant="secondary" onClick={() => decide(w, false)}>Reject</Button></div>}</td></tr>
@@ -156,8 +156,8 @@ function Vendors() {
   const q = useApi('/api/admin/vendors')
   return <Async q={q}>{(d) => (
     <div className="dtable tablewrap"><table className="table">
-      <thead><tr><th>Vendor</th><th>Matric</th><th>Badge expires</th><th>Status</th></tr></thead>
-      <tbody>{d.items.map((u) => <tr key={u.id}><td><b>{u.name}</b><br /><small className="muted">{u.businessName}</small></td><td>{u.matric}</td><td>{fmtDate(u.expiresAt)}</td><td><span className={`badge ${u.active ? '' : 'badge--gray'}`}>{u.active ? 'Active' : 'Not active'}</span></td></tr>)}</tbody>
+      <thead><tr><th>Vendor</th><th>Badge expires</th><th>Status</th></tr></thead>
+      <tbody>{d.items.map((u) => <tr key={u.id}><td><b>{u.name}</b><br /><small className="muted">{u.businessName}</small></td><td>{fmtDate(u.expiresAt)}</td><td><span className={`badge ${u.active ? '' : 'badge--gray'}`}>{u.active ? 'Active' : 'Not active'}</span></td></tr>)}</tbody>
     </table></div>
   )}</Async>
 }

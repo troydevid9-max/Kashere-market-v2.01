@@ -36,7 +36,8 @@ export function Footer() {
           </div>
         </div>
         <div className="footer__bar">
-          <span>© 2026 Kashere Student Marketplace</span>
+          <span>© 2026 Kashmart</span>
+          <span style={{ opacity: 0.78 }}>An Anchor Technologies marketplace product</span>
           <span>Made for FUKASHERE students</span>
         </div>
       </div>

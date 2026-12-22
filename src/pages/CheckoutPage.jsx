@@ -10,13 +10,25 @@ import { useToast } from '../components/ui/Toast'
 import { ThankYou } from '../components/ThankYou'
 import { useApi } from '../hooks/useApi'
 import { api } from '../api'
-import { deliveryLocations } from '../data/options'
+import { deliveryLocationGroups, calcProcessingFee } from '../data/options'
 import { naira } from '../lib/format'
 import './Checkout.css'
 
-const DELIVERY_FEE = 1000
+/** Per-seller highest delivery_fee charged once (forced to 0 on pickup). */
+function calcDeliveryFee(lines, mode) {
+  if (mode !== 'delivery') return 0
+  const maxBySeller = new Map()
+  for (const { product } of lines) {
+    const key = product.sellerId || product.id
+    const fee = Number(product.deliveryFee || 0)
+    maxBySeller.set(key, Math.max(maxBySeller.get(key) || 0, fee))
+  }
+  let sum = 0
+  for (const v of maxBySeller.values()) sum += v
+  return sum
+}
 
-function CartPanel({ lines, subtotal, fee, total, editable, updateQuantity }) {
+function CartPanel({ lines, subtotal, fee, processingFee, total, editable, updateQuantity }) {
   return (
     <aside className="co__cart" aria-label="Your cart">
       <h2 className="cap">Your cart</h2>
@@ -34,7 +46,8 @@ function CartPanel({ lines, subtotal, fee, total, editable, updateQuantity }) {
       ))}
       <div style={{ marginTop: 10 }}>
         <div className="sumrow"><span className="cap">Subtotal</span><span>{naira(subtotal)}</span></div>
-        <div className="sumrow"><span className="cap">Delivery cost</span><span>{fee ? naira(fee) : 'Free'}</span></div>
+        <div className="sumrow"><span className="cap">Delivery</span><span>{fee ? naira(fee) : 'Free'}</span></div>
+        <div className="sumrow"><span className="cap">Processing fee</span><span>{naira(processingFee)}</span></div>
         <div className="sumrow sumrow--total"><span>Total</span><b>{naira(total)}</b></div>
       </div>
     </aside>
@@ -57,9 +70,10 @@ export function CheckoutPage() {
 
   const live = getCartItemsWithProducts().map((i) => ({ product: i.product, quantity: i.quantity }))
   const lines = done ? done.lines : live
-  const fee = mode === 'delivery' ? DELIVERY_FEE : 0
   const subtotal = done ? done.subtotal : getCartTotal()
-  const total = subtotal + fee
+  const fee = done ? done.fee : calcDeliveryFee(lines, mode)
+  const processingFee = done ? done.processingFee : calcProcessingFee(subtotal + fee)
+  const total = subtotal + fee + processingFee
 
   if (!currentUser) {
     return <div className="container co"><div className="empty"><Lock size={36} /><h3>Log in to check out</h3><Link to="/login" className="btn btn--primary">Log in</Link></div></div>
@@ -88,7 +102,7 @@ export function CheckoutPage() {
       if (r.mock) {
         // Development only (no Paystack key): settle instantly so the whole flow can be tested.
         await api.post(`/api/payments/${r.reference}/mock-pay`)
-        setDone({ codes: r.orders, lines: live, subtotal: getCartTotal() })
+        setDone({ codes: r.orders, lines: live, subtotal, fee, processingFee })
         clearCart(); setStep('done'); window.scrollTo({ top: 0 })
         show('Payment received. Held safely in escrow.')
       } else {
@@ -124,7 +138,7 @@ export function CheckoutPage() {
                     <button key={id} type="button" role="radio" aria-checked={mode === id} className={`co__radio cap ${mode === id ? 'is-on' : ''}`} onClick={() => setMode(id)}><span className="dot" />{l}</button>
                   ))}
                 </div>
-                <p className="co__info">{mode === 'delivery' ? `Flat ${naira(DELIVERY_FEE)} campus delivery fee per seller. Most orders arrive within 24 hours.` : 'Pickup is free. You and the seller agree a safe spot on campus.'}</p>
+                <p className="co__info">{mode === 'delivery' ? 'Delivery fee is set by each seller and charged once per seller (highest fee applies if you buy multiple items from the same seller). Most orders arrive within 24 hours.' : 'Pickup is free. You and the seller agree a safe spot on campus.'}</p>
               </section>
               <section className="co__sec">
                 <div className="cap">{mode === 'delivery' ? 'Delivery details' : 'Contact details'}</div>
@@ -132,9 +146,13 @@ export function CheckoutPage() {
                 <Field label="Phone number" value={f.phone} onChange={set('phone')} error={errors.phone} inputMode="tel" autoComplete="tel" placeholder="08012345678" />
                 {mode === 'delivery' && (
                   <>
-                    <Field as="select" label="Campus location" value={f.place} onChange={set('place')} error={errors.place}>
+                    <Field as="select" label="Delivery location" value={f.place} onChange={set('place')} error={errors.place}>
                       <option value="" disabled>Select location</option>
-                      {deliveryLocations.map((l) => <option key={l}>{l}</option>)}
+                      {deliveryLocationGroups.map((g) => (
+                        <optgroup key={g.label} label={g.label}>
+                          {g.options.map((l) => <option key={l} value={l}>{l}</option>)}
+                        </optgroup>
+                      ))}
                     </Field>
                     <Field label="Room or landmark" optional value={f.detail} onChange={set('detail')} placeholder="e.g. Block C, Room 12" />
                   </>
@@ -152,7 +170,7 @@ export function CheckoutPage() {
               </section>
               <section className="co__sec">
                 <div className="cap">Pay with Paystack</div>
-                <p className="co__info">You&apos;ll pay on Paystack&apos;s secure page using a <b>card</b>, <b>bank transfer</b> or <b>USSD</b>. Kashere never sees or stores your card details.</p>
+                <p className="co__info">You&apos;ll pay on Paystack&apos;s secure page using a <b>card</b>, <b>bank transfer</b> or <b>USSD</b>. Kashmart never sees or stores your card details.</p>
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <span className="badge badge--gray"><CreditCard size={13} /> Card</span><span className="badge badge--gray"><Building2 size={13} /> Bank transfer</span><span className="badge badge--gray"><Smartphone size={13} /> USSD</span>
                 </div>
@@ -171,7 +189,7 @@ export function CheckoutPage() {
           )}
         </div>
         <div>
-          <CartPanel lines={lines} subtotal={subtotal} fee={fee} total={total} editable={step === 'shipping'} updateQuantity={updateQuantity} />
+          <CartPanel lines={lines} subtotal={subtotal} fee={fee} processingFee={processingFee} total={total} editable={step === 'shipping'} updateQuantity={updateQuantity} />
           <p className="co__escrow" style={{ marginTop: 12 }}><ShieldCheck size={18} />Protected by escrow. The seller is paid only after you confirm.</p>
         </div>
       </div>

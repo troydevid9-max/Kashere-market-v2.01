@@ -3,19 +3,21 @@ import crypto from 'node:crypto'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireVerified, isVendorActive } from '../lib/auth.js'
 import { publicUser, ratingsMap, ratingFor } from '../lib/serialize.js'
-import { uploadPublic, checkImages, removeFiles, publicUrl } from '../lib/uploads.js'
-import { CATEGORIES, CATEGORY_IDS, CONDITIONS, DELIVERY } from '../lib/constants.js'
+import { uploadPublic, checkImages, savePublicImages, removeStoredPublic } from '../lib/uploads.js'
+import { CATEGORIES, CATEGORY_IDS, CONDITIONS, DELIVERY, DELIVERY_LOCATIONS, MAX_DELIVERY_FEE } from '../lib/constants.js'
 
 const listSchema = z.object({
   q: z.string().trim().max(80).optional(), category: z.enum(CATEGORY_IDS).optional(),
   sort: z.enum(['new', 'popular', 'low', 'high']).default('new'), max: z.coerce.number().int().positive().optional(),
   seller: z.string().max(60).optional(), limit: z.coerce.number().int().min(1).max(60).default(24), offset: z.coerce.number().int().min(0).default(0)
 })
+const optionalLocation = z.union([z.literal(''), z.enum(DELIVERY_LOCATIONS)]).optional()
 const productFields = {
   title: z.string().trim().min(3).max(100), description: z.string().trim().min(10).max(500),
   price: z.coerce.number().int().min(100).max(10_000_000), quantity: z.coerce.number().int().min(1).max(1000),
   category: z.enum(CATEGORY_IDS), condition: z.enum(CONDITIONS), delivery: z.enum(DELIVERY).default('delivery'),
-  deliveryLocation: z.string().trim().max(120).optional()
+  deliveryFee: z.coerce.number().int().min(0).max(MAX_DELIVERY_FEE).default(0),
+  deliveryLocation: optionalLocation
 }
 
 export default function catalogRoutes(db) {
@@ -30,7 +32,7 @@ export default function catalogRoutes(db) {
     const sMap = Object.fromEntries(sellers.map((s) => [s.id, publicUser(s, ratings[s.id])]))
     return rows.map((p) => ({
       id: p.id, title: p.title, description: p.description, price: p.price, quantity: p.quantity, category: p.category,
-      condition: p.condition, delivery: p.delivery, deliveryLocation: p.delivery_location, status: p.status, views: p.views,
+      condition: p.condition, delivery: p.delivery, deliveryFee: Number(p.delivery_fee || 0), deliveryLocation: p.delivery_location, status: p.status, views: p.views,
       createdAt: p.created_at, images: byProduct[p.id] || [], seller: sMap[p.seller_id]
     }))
   }
@@ -69,31 +71,39 @@ export default function catalogRoutes(db) {
 
   r.post('/products', requireAuth, requireVerified, uploadPublic.array('images', 5), asyncH(async (req, res) => {
     const files = req.files || []
+    const parsed = z.object(productFields).safeParse(req.body)
+    if (!parsed.success) throw new AppError(400, `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`, 'VALIDATION')
+    if (!files.length) throw new AppError(400, 'images: add at least one photo', 'VALIDATION')
+    checkImages(files)
+    const urls = await savePublicImages(files)
     try {
-      checkImages(files)
-      const parsed = z.object(productFields).safeParse(req.body)
-      if (!parsed.success) throw new AppError(400, `${parsed.error.issues[0].path.join('.')}: ${parsed.error.issues[0].message}`, 'VALIDATION')
-      if (!files.length) throw new AppError(400, 'images: add at least one photo', 'VALIDATION')
       const d = parsed.data, id = crypto.randomUUID()
+      const deliveryFee = d.delivery === 'pickup' ? 0 : d.deliveryFee
       await db.transaction(async (trx) => {
         await trx('products').insert({ id, seller_id: req.user.id, title: d.title, description: d.description, price: d.price, quantity: d.quantity,
-          category: d.category, condition: d.condition, delivery: d.delivery, delivery_location: d.deliveryLocation || null, created_at: now(), updated_at: now() })
-        await trx('product_images').insert(files.map((f, i) => ({ product_id: id, url: publicUrl(f), position: i })))
+          category: d.category, condition: d.condition, delivery: d.delivery, delivery_fee: deliveryFee, delivery_location: d.deliveryLocation || null, created_at: now(), updated_at: now() })
+        await trx('product_images').insert(urls.map((url, i) => ({ product_id: id, url, position: i })))
       })
       res.status(201).json({ product: (await hydrate([await db('products').where({ id }).first()]))[0] })
-    } catch (e) { removeFiles(files); throw e }
+    } catch (e) { await removeStoredPublic(urls); throw e }
   }))
 
   r.patch('/products/:id', requireAuth, validate(z.object({
     title: productFields.title.optional(), description: productFields.description.optional(), price: productFields.price.optional(),
-    quantity: z.coerce.number().int().min(0).max(1000).optional(), condition: productFields.condition.optional(), deliveryLocation: z.string().max(120).optional()
+    quantity: z.coerce.number().int().min(0).max(1000).optional(), condition: productFields.condition.optional(),
+    delivery: z.enum(DELIVERY).optional(),
+    deliveryFee: z.coerce.number().int().min(0).max(MAX_DELIVERY_FEE).optional(),
+    deliveryLocation: optionalLocation
   })), asyncH(async (req, res) => {
     const p = await db('products').where({ id: req.params.id }).first()
     if (!p || p.status === 'removed') throw new AppError(404, 'Item not found.', 'NOT_FOUND')
     if (p.seller_id !== req.user.id) throw new AppError(403, 'This is not your listing.', 'FORBIDDEN')
     const d = req.valid, patch = { updated_at: now() }
-    for (const k of ['title', 'description', 'price', 'quantity', 'condition']) if (d[k] !== undefined) patch[k] = d[k]
-    if (d.deliveryLocation !== undefined) patch.delivery_location = d.deliveryLocation
+    for (const k of ['title', 'description', 'price', 'quantity', 'condition', 'delivery']) if (d[k] !== undefined) patch[k] = d[k]
+    const nextDelivery = d.delivery ?? p.delivery
+    if (nextDelivery === 'pickup') patch.delivery_fee = 0
+    else if (d.deliveryFee !== undefined) patch.delivery_fee = d.deliveryFee
+    if (d.deliveryLocation !== undefined) patch.delivery_location = d.deliveryLocation || null
     await db('products').where({ id: p.id }).update(patch)
     res.json({ product: (await hydrate([await db('products').where({ id: p.id }).first()]))[0] })
   }))

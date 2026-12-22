@@ -16,7 +16,7 @@ export async function ensureAdmin(db, { email, password, reset = false }) {
   const existing = await db('users').where({ email }).first()
   if (!existing) {
     await db('users').insert({
-      id: crypto.randomUUID(), name: 'Admin', email, matric: 'ADMIN-' + crypto.randomBytes(3).toString('hex').toUpperCase(), phone: null,
+      id: crypto.randomUUID(), name: 'Admin', email, phone: null,
       password_hash: await bcrypt.hash(password, 12), is_admin: 1, verification_status: 'approved', created_at: now()
     })
     return 'created'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Lock, Mail, Phone, User, IdCard, Store, LayoutGrid, MapPin, GraduationCap, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Lock, Mail, Phone, User, Store, LayoutGrid, MapPin, ChevronRight } from 'lucide-react'
 import { LogoMark } from '../components/ui/Logo'
 import { AuthField } from '../components/ui/Field'
 import { Button } from '../components/ui/Button'
@@ -10,7 +10,6 @@ import { categories } from '../data/categories'
 import stall from '../assets/vendor-stall.jpg'
 import './Auth.css'
 
-const MATRIC = /^FUK\/[A-Z]{2,4}\/\d{2,4}\/\d{3,4}$/i
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE = /^0[789][01]\d{8}$/
 
@@ -77,7 +76,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.id.trim()) return setError('Enter your matric number or email.')
+    if (!form.id.trim()) return setError('Enter your email address.')
     if (!form.pw) return setError('Enter your password.')
     setBusy(true); setError('')
     const res = await login(form.id, form.pw)
@@ -94,7 +93,7 @@ export function LoginPage() {
           <div className="row" style={{ gap: 12 }}>
             <LogoMark size={52} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashmart</div>
               <div style={{ color: 'var(--muted)', fontSize: 14 }}>Student Marketplace</div>
             </div>
           </div>
@@ -104,7 +103,7 @@ export function LoginPage() {
         <p className="auth__lead">Log in to your account and continue shopping, selling and connecting.</p>
         <form className="auth__form" onSubmit={submit} noValidate>
           {error && <div className="auth__alert" role="alert">{error}</div>}
-          <AuthField label="Email or Matric Number" icon={User} value={form.id} onChange={set('id')} placeholder="e.g. FUK/CS/2023/001 or your email" autoComplete="username" />
+          <AuthField label="Email Address" icon={Mail} value={form.id} onChange={set('id')} placeholder="Enter your email address" inputMode="email" autoComplete="email" />
           <AuthField label="Password" icon={Lock} password value={form.pw} onChange={set('pw')} placeholder="Enter your password" autoComplete="current-password" />
           <div className="auth__row">
             <label className="check">
@@ -129,7 +128,7 @@ export function SignupPage() {
   const { signup } = useUser()
   const { show } = useToast()
   const navigate = useNavigate()
-  const empty = { name: '', matric: '', email: '', phone: '', pw: '', pw2: '', business: '', category: '', location: '' }
+  const empty = { name: '', email: '', phone: '', pw: '', pw2: '', business: '', category: '', location: '' }
   const [f, setF] = useState(empty)
   const [agree, setAgree] = useState(false)
   const [errors, setErrors] = useState({})
@@ -139,7 +138,6 @@ export function SignupPage() {
   const validate = () => {
     const e = {}
     if (f.name.trim().length < 3) e.name = 'Enter your full name.'
-    if (!MATRIC.test(f.matric.trim())) e.matric = 'Use the format FUK/CS/2023/001.'
     if (!EMAIL.test(f.email.trim())) e.email = 'Enter a valid email address.'
     if (!PHONE.test(f.phone.trim())) e.phone = 'Enter an 11-digit Nigerian number, e.g. 08012345678.'
     if (f.pw.length < 8) e.pw = 'Use at least 8 characters.'
@@ -157,7 +155,7 @@ export function SignupPage() {
     setErrors(e)
     if (Object.keys(e).length) return
     setBusy(true)
-    const payload = { name: f.name.trim(), matric: f.matric.trim().toUpperCase(), email: f.email.trim(), phone: f.phone.trim(), password: f.pw, accountType: type }
+    const payload = { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), password: f.pw, accountType: type }
     if (isVendor) Object.assign(payload, { businessName: f.business.trim(), storeCategory: f.category, deliveryLocation: f.location.trim() || undefined })
     const res = await signup(payload)
     setBusy(false)
@@ -179,7 +177,7 @@ export function SignupPage() {
             <button className="gband__back" style={{ color: 'var(--g-900)' }} onClick={() => switchTo('student')} aria-label="Back to student sign up"><ArrowLeft size={22} /></button>
             <LogoMark size={46} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--g-900)' }}>Kashmart</div>
               <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>Student Marketplace</div>
             </div>
           </div>
@@ -200,7 +198,6 @@ export function SignupPage() {
             <AuthField label="Full Name" icon={User} value={f.name} onChange={set('name')} placeholder="Enter your full name" error={errors.name} autoComplete="name" />
             <AuthField label="Email Address" icon={Mail} value={f.email} onChange={set('email')} placeholder="Enter your email address" error={errors.email} autoComplete="email" inputMode="email" />
             <AuthField label="Phone Number" icon={Phone} value={f.phone} onChange={set('phone')} placeholder="e.g. 08012345678" error={errors.phone} autoComplete="tel" inputMode="tel" />
-            <AuthField label="Matric Number" icon={GraduationCap} value={f.matric} onChange={set('matric')} placeholder="e.g. FUK/CS/2023/001" error={errors.matric} />
             <h2 className="auth__sect">Business Information</h2>
             <AuthField label="Business Name" icon={Store} value={f.business} onChange={set('business')} placeholder="Enter your business or brand name" error={errors.business} />
             <div>
@@ -237,13 +234,13 @@ export function SignupPage() {
           <div className="row" style={{ gap: 12 }}>
             <LogoMark size={52} />
             <div style={{ lineHeight: 1.1 }}>
-              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashere</div>
+              <div style={{ fontWeight: 800, fontSize: 26, color: 'var(--g-900)' }}>Kashmart</div>
               <div style={{ color: 'var(--muted)', fontSize: 14 }}>Student Marketplace</div>
             </div>
           </div>
         </div>
         <h1 className="auth__title">Create account</h1>
-        <p className="auth__lead">Join Kashere Student Marketplace and start buying and selling with confidence.</p>
+        <p className="auth__lead">Join Kashmart and start buying and selling with confidence.</p>
         <div className="seg" role="group" aria-label="Account type" style={{ marginBottom: 16 }}>
           <button type="button" className="is-on" aria-pressed="true">Student</button>
           <button type="button" aria-pressed="false" onClick={() => switchTo('vendor')}>Vendor</button>
@@ -251,7 +248,6 @@ export function SignupPage() {
         <form className="auth__form" onSubmit={submit} noValidate>
           {errors.form && <div className="auth__alert" role="alert">{errors.form}</div>}
           <AuthField label="Full Name" icon={User} value={f.name} onChange={set('name')} placeholder="Enter your full name" error={errors.name} autoComplete="name" />
-          <AuthField label="Matric Number" icon={IdCard} value={f.matric} onChange={set('matric')} placeholder="e.g. FUK/CS/2023/001" error={errors.matric} />
           <AuthField label="Email Address" icon={Mail} value={f.email} onChange={set('email')} placeholder="Enter your email address" error={errors.email} autoComplete="email" inputMode="email" />
           <AuthField label="Phone Number" icon={Phone} value={f.phone} onChange={set('phone')} placeholder="e.g. 08012345678" error={errors.phone} autoComplete="tel" inputMode="tel" />
           <AuthField label="Password" icon={Lock} password value={f.pw} onChange={set('pw')} placeholder="Create a strong password" error={errors.pw} autoComplete="new-password" />

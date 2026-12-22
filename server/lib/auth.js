@@ -5,9 +5,10 @@ import { AppError, asyncH } from './http.js'
 const COOKIE = 'kt'
 export const signToken = (userId) => jwt.sign({ sub: userId }, config.jwtSecret, { expiresIn: '7d' })
 
+const cookieOpts = () => ({ httpOnly: true, sameSite: 'lax', secure: config.prod, path: '/' })
 export const setAuthCookie = (res, userId) =>
-  res.cookie(COOKIE, signToken(userId), { httpOnly: true, sameSite: 'lax', secure: config.prod, maxAge: 7 * 86400000, path: '/' })
-export const clearAuthCookie = (res) => res.clearCookie(COOKIE, { path: '/' })
+  res.cookie(COOKIE, signToken(userId), { ...cookieOpts(), maxAge: 7 * 86400000 })
+export const clearAuthCookie = (res) => res.clearCookie(COOKIE, cookieOpts())
 
 /** Attaches req.user (full DB row) when a valid cookie is present. */
 export const loadUser = (db) => asyncH(async (req, _res, next) => {

@@ -7,7 +7,7 @@ export async function ensureSchema(db) {
     t.text('id').primary()
     t.text('name').notNullable()
     t.text('email').notNullable().unique()
-    t.text('matric').notNullable().unique()
+    t.text('matric')
     t.text('phone')
     t.text('password_hash').notNullable()
     t.integer('is_admin').notNullable().defaultTo(0)
@@ -28,6 +28,7 @@ export async function ensureSchema(db) {
     t.integer('price').notNullable(); t.integer('quantity').notNullable()
     t.text('category').notNullable(); t.text('condition').notNullable()
     t.text('delivery').notNullable().defaultTo('delivery'); t.text('delivery_location')
+    t.integer('delivery_fee').notNullable().defaultTo(0)
     t.text('status').notNullable().defaultTo('active') // active | removed
     t.integer('views').notNullable().defaultTo(0)
     ts(t, 'created_at'); ts(t, 'updated_at')
@@ -49,7 +50,9 @@ export async function ensureSchema(db) {
     t.text('seller_id').notNullable().references('id').inTable('users')
     // pending_payment | paid | shipped | delivered | confirmed | disputed | refunded | cancelled
     t.text('status').notNullable()
-    t.integer('subtotal').notNullable(); t.integer('delivery_fee').notNullable(); t.integer('total').notNullable()
+    t.integer('subtotal').notNullable(); t.integer('delivery_fee').notNullable()
+    t.integer('processing_fee').notNullable().defaultTo(0)
+    t.integer('total').notNullable()
     t.integer('commission').notNullable().defaultTo(0); t.integer('seller_payout').notNullable().defaultTo(0)
     t.text('delivery_method').notNullable(); t.text('address'); t.text('note')
     t.text('receipt_photo')
@@ -121,4 +124,18 @@ export async function ensureSchema(db) {
     t.increments('id'); t.text('admin_id').notNullable(); t.text('action').notNullable()
     t.text('target'); t.text('detail'); ts(t, 'created_at')
   })
+
+  // Safe column additions for existing databases.
+  const ensureColumn = async (table, col, fn) => {
+    if (!(await db.schema.hasColumn(table, col))) await db.schema.alterTable(table, fn)
+  }
+  await ensureColumn('products', 'delivery_fee', (t) => t.integer('delivery_fee').notNullable().defaultTo(0))
+  await ensureColumn('orders', 'processing_fee', (t) => t.integer('processing_fee').notNullable().defaultTo(0))
+  await ensureColumn('users', 'bank_name', (t) => t.text('bank_name'))
+  await ensureColumn('users', 'bank_account_number', (t) => t.text('bank_account_number'))
+  await ensureColumn('users', 'bank_account_name', (t) => t.text('bank_account_name'))
+  // Keep legacy matric column nullable on existing Postgres databases so signups without matric succeed.
+  if (db.client.config.client === 'pg') {
+    await db.raw('ALTER TABLE users ALTER COLUMN matric DROP NOT NULL').catch(() => {})
+  }
 }

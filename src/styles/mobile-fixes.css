@@ -29,13 +29,17 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 
 /* 4. Admin / dashboard tables: scroll sideways inside their card instead of being cut off */
-.dtable, .tablewrap { position: relative; }  /* keeps hidden .sr-only labels inside the table so they cannot widen the page */
-.dtable { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.dtable .table { min-width: 640px; }
-.dtable .table th, .dtable .table td { white-space: nowrap; }
+.dtable, .tablewrap { position: relative; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dtable .table, .tablewrap .table { min-width: 640px; }
+.dtable .table th, .dtable .table td,
+.tablewrap .table th, .tablewrap .table td { white-space: nowrap; }
 /* first column holds names/titles/emails: give it room and let long words break only when they must */
-.dtable .table td:first-child { white-space: normal; min-width: 210px; overflow-wrap: break-word; }
-.dash__body, .dash__main { min-width: 0; }
+.dtable .table td:first-child,
+.tablewrap .table td:first-child { white-space: normal; min-width: 190px; overflow-wrap: break-word; }
+.dtable .table .btn,
+.tablewrap .table .btn { flex: none; min-width: 36px; min-height: 36px; }
+.dash__body, .dash__main, .dcard { min-width: 0; max-width: 100%; }
+.dash__body { overflow-x: clip; }
 
 /* 4b. Long unbroken text (titles, names) must wrap or truncate instead of pushing prices/badges off screen */
 .listrow > div:nth-child(2), .ord__row > .grow, .od__item > .grow, .cartline > .grow, .orow > div:nth-child(2), .co__item > .grow, .mini__body { min-width: 0; overflow-wrap: anywhere; }
@@ -57,5 +61,6 @@ html, body { max-width: 100%; overflow-x: clip; }
 .gal__main .photo { aspect-ratio: 4 / 3; }
 @media (min-width: 900px) { .gal__main .photo { aspect-ratio: 1 / 1; } }
 .mini__card .photo { aspect-ratio: 1.3; }
-.pimg::before, .pimg::after, .photo::before, .photo::after,
-.gal__main::before, .gal__main::after, .gal__thumbs button::before, .gal__thumbs button::after { content: none !important; display: none !important; }
+.photo::before, .photo::after,
+.gal__main::before, .gal__main::after,
+.gal__thumbs button::before, .gal__thumbs button::after { content: none; display: none; }

@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import { config } from '../config.js'
 import { asyncH, AppError, validate, z, now } from '../lib/http.js'
 import { requireAuth, requireVerified } from '../lib/auth.js'
@@ -9,14 +8,14 @@ import { settlePayment, failPayment } from '../lib/payments.js'
 import { startPayment } from '../lib/paymentsInit.js'
 import * as paystack from '../lib/paystack.js'
 import { notify } from '../lib/notify.js'
-import { uploadPrivate, checkImages, removeFiles, privateName, privatePath } from '../lib/uploads.js'
-import { COMPLAINT_TYPES } from '../lib/constants.js'
+import { uploadPrivate, checkImages, savePrivateImage, removeStoredPrivate, sendPrivateImage, FOLDERS } from '../lib/uploads.js'
+import { COMPLAINT_TYPES, DELIVERY_LOCATIONS } from '../lib/constants.js'
 
 const checkoutSchema = z.object({
   items: z.array(z.object({ productId: z.string().min(1).max(60), qty: z.coerce.number().int().min(1).max(20) })).min(1).max(20),
   delivery: z.enum(['delivery', 'pickup']),
   name: z.string().trim().min(3).max(80), phone: z.string().trim().regex(/^0[789][01]\d{8}$/, 'enter an 11-digit Nigerian number'),
-  place: z.string().trim().max(120).optional(), detail: z.string().trim().max(160).optional(), note: z.string().trim().max(100).optional()
+  place: z.enum(DELIVERY_LOCATIONS).optional(), detail: z.string().trim().max(160).optional(), note: z.string().trim().max(100).optional()
 }).refine((d) => d.delivery === 'pickup' || !!d.place, { message: 'place: choose a delivery location', path: ['place'] })
 
 const ACTIVE = ['paid', 'shipped', 'delivered']
@@ -34,12 +33,17 @@ function actionsFor(o, viewerId, isAdmin, hasReview) {
   return a
 }
 
+const toNaira = (kobo) => {
+  const n = Number(kobo)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n / 100) : 0
+}
+
 export function paystackWebhook(db) {
   return asyncH(async (req, res) => {
     if (!paystack.validSignature(req.body, req.get('x-paystack-signature'))) return res.status(401).end()
     let evt; try { evt = JSON.parse(req.body.toString('utf8')) } catch { return res.status(400).end() }
     if (evt.event === 'charge.success' && evt.data?.reference) {
-      try { await settlePayment(db, evt.data.reference, Math.round(Number(evt.data.amount) / 100)) } catch (e) { if (!(e instanceof AppError)) throw e }
+      try { await settlePayment(db, evt.data.reference, toNaira(evt.data.amount)) } catch (e) { if (!(e instanceof AppError)) throw e }
     }
     res.status(200).end() // always 200 once the signature is valid so Paystack stops retrying
   })
@@ -61,7 +65,7 @@ export default function orderRoutes(db) {
       db('complaints').where({ order_id: o.id }).orderBy('created_at', 'desc').first(), db('reviews').where({ order_id: o.id }).first()
     ])
     return {
-      id: o.id, code: o.code, status: o.status, subtotal: o.subtotal, deliveryFee: o.delivery_fee, total: o.total, commission: o.commission, sellerPayout: o.seller_payout,
+      id: o.id, code: o.code, status: o.status, subtotal: o.subtotal, deliveryFee: o.delivery_fee, processingFee: Number(o.processing_fee || 0), total: o.total, commission: o.commission, sellerPayout: o.seller_payout,
       deliveryMethod: o.delivery_method, address: o.address, note: o.note, hasReceipt: !!o.receipt_photo,
       createdAt: o.created_at, paidAt: o.paid_at, shippedAt: o.shipped_at, deliveredAt: o.delivered_at, confirmedAt: o.confirmed_at, autoReleaseAt: o.auto_release_at, cancelledAt: o.cancelled_at,
       items: items.map((i) => ({ productId: i.product_id, title: i.title, price: i.price, qty: i.qty, image: i.image })),
@@ -79,7 +83,7 @@ export default function orderRoutes(db) {
     const out = await createCheckout(db, req.user, { items: d.items, delivery: d.delivery, address, note: d.note })
     try {
       const pay = await startPayment(req.user, { reference: out.reference, amount: out.amount })
-      res.status(201).json({ ...pay, orders: out.orders })
+      res.status(201).json({ ...pay, processingFee: out.processingFee, orders: out.orders })
     } catch (e) {
       // Provider refused to start the payment: undo the reservation right away.
       await db.transaction(async (trx) => { for (const id of out.orderIds) { const o = await trx('orders').where({ id }).first(); await cancelPending(trx, o) } })
@@ -103,7 +107,7 @@ export default function orderRoutes(db) {
     if (p.status === 'success') return res.json({ status: 'success', kind: p.kind })
     if (p.provider === 'mock') return res.json({ status: p.status, kind: p.kind })
     const d = await paystack.verify(p.reference)
-    if (d.status === 'success') { await settlePayment(db, p.reference, Math.round(Number(d.amount) / 100)); return res.json({ status: 'success', kind: p.kind }) }
+    if (d.status === 'success') { await settlePayment(db, p.reference, toNaira(d.amount)); return res.json({ status: 'success', kind: p.kind }) }
     if (['failed', 'abandoned', 'reversed'].includes(d.status)) await failPayment(db, p.reference)
     res.json({ status: d.status === 'success' ? 'success' : p.status, kind: p.kind })
   }))
@@ -151,26 +155,25 @@ export default function orderRoutes(db) {
   // Buyer confirms receipt WITH a photo -> escrow releases to the seller.
   r.post('/orders/:id/confirm', requireAuth, uploadPrivate.single('photo'), asyncH(async (req, res) => {
     const file = req.file
+    const o = await loadOrder(req.params.id, req.user)
+    if (o.buyer_id !== req.user.id) throw new AppError(403, 'Only the buyer can confirm receipt.', 'FORBIDDEN')
+    if (!ACTIVE.includes(o.status)) throw new AppError(409, `This order is "${o.status}" and cannot be confirmed.`, 'STATE')
+    if (!file) throw new AppError(400, 'photo: upload a photo of the item you received', 'VALIDATION')
+    checkImages([file])
+    const storedRef = await savePrivateImage(file, FOLDERS.receipts)
     try {
-      const o = await loadOrder(req.params.id, req.user)
-      if (o.buyer_id !== req.user.id) throw new AppError(403, 'Only the buyer can confirm receipt.', 'FORBIDDEN')
-      if (!ACTIVE.includes(o.status)) throw new AppError(409, `This order is "${o.status}" and cannot be confirmed.`, 'STATE')
-      if (!file) throw new AppError(400, 'photo: upload a photo of the item you received', 'VALIDATION')
-      checkImages([file])
       await db.transaction(async (trx) => {
-        await trx('orders').where({ id: o.id }).update({ receipt_photo: privateName(file) })
+        await trx('orders').where({ id: o.id }).update({ receipt_photo: storedRef })
         await releaseOrder(trx, o)
       })
       res.json({ order: await dto(await loadOrder(o.id, req.user), req.user) })
-    } catch (e) { if (file) removeFiles([file]); throw e }
+    } catch (e) { await removeStoredPrivate([storedRef]); throw e }
   }))
 
   r.get('/orders/:id/receipt', requireAuth, asyncH(async (req, res) => {
     const o = await loadOrder(req.params.id, req.user)
     if (!o.receipt_photo) throw new AppError(404, 'No photo for this order.', 'NOT_FOUND')
-    const p = privatePath(o.receipt_photo)
-    if (!fs.existsSync(p)) throw new AppError(404, 'Photo missing.', 'NOT_FOUND')
-    res.set('Cache-Control', 'private, max-age=300').sendFile(p)
+    await sendPrivateImage(res, o.receipt_photo, { cacheControl: 'private, max-age=300' })
   }))
 
   r.post('/orders/:id/cancel', requireAuth, asyncH(async (req, res) => {
